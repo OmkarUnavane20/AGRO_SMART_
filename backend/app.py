@@ -1,0 +1,87 @@
+from flask import Flask, jsonify, send_from_directory
+from flask_cors import CORS
+from config import Config, UPLOAD_DIR
+from database import db, init_db
+
+# Import blueprint routes
+from routes.crop import crop_bp
+from routes.disease import disease_bp
+from routes.price import price_bp
+from routes.irrigation import irrigation_bp
+from routes.weather import weather_bp
+from routes.chatbot import chatbot_bp
+
+def create_app():
+    app = Flask(__name__)
+    app.config.from_object(Config)
+
+    # Enable CORS for all routes (necessary for Flutter mobile app & web)
+    CORS(app, resources={r"/api/*": {"origins": "*"}}, supports_credentials=True)
+
+    # Initialize SQLite database
+    init_db(app)
+
+    # Register blueprints
+    app.register_blueprint(crop_bp)
+    app.register_blueprint(disease_bp)
+    app.register_blueprint(price_bp)
+    app.register_blueprint(irrigation_bp)
+    app.register_blueprint(weather_bp)
+    app.register_blueprint(chatbot_bp)
+
+    # Static file route for uploaded leaves/images
+    @app.route("/uploads/<path:filename>")
+    def serve_upload(filename):
+        return send_from_directory(str(UPLOAD_DIR), filename)
+
+    # Health check endpoint
+    @app.route("/api/health", methods=["GET"])
+    def health_check():
+        from routes.crop import get_crop_model
+        from routes.disease import load_classifier
+        from routes.price import get_price_resources
+        
+        crop_m, _ = get_crop_model()
+        dis_m, _ = load_classifier()
+        pr_m, _ = get_price_resources()
+        
+        return jsonify({
+            "success": True,
+            "status": "healthy",
+            "app_name": "Smart Agriculture Assistant API",
+            "version": "1.0.0",
+            "modules": {
+                "crop_recommendation": crop_m is not None,
+                "plant_disease_detection": dis_m is not None,
+                "price_trend_prediction": pr_m is not None,
+                "irrigation_assistance": True,
+                "weather_service": True,
+                "ai_chatbot": True
+            },
+            "error": None
+        })
+
+    # Global Error Handlers
+    @app.errorhandler(400)
+    def bad_request(e):
+        return jsonify({"success": False, "data": None, "error": str(e.description if hasattr(e, 'description') else "Bad request")}), 400
+
+    @app.errorhandler(404)
+    def not_found(e):
+        return jsonify({"success": False, "data": None, "error": "Requested API route not found"}), 404
+
+    @app.errorhandler(413)
+    def file_too_large(e):
+        return jsonify({"success": False, "data": None, "error": "Uploaded file exceeds the maximum 5 MB limit"}), 413
+
+    @app.errorhandler(500)
+    def server_error(e):
+        return jsonify({"success": False, "data": None, "error": "Internal server error occurred"}), 500
+
+    return app
+
+app = create_app()
+
+if __name__ == "__main__":
+    print(f"Starting Smart Agriculture Assistant Backend on 0.0.0.0:{Config.PORT}...")
+    app.run(host="0.0.0.0", port=Config.PORT, debug=Config.DEBUG)

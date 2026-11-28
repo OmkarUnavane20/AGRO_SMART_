@@ -1,0 +1,247 @@
+import 'package:flutter/material.dart';
+import '../l10n/app_localizations.dart';
+import 'package:provider/provider.dart';
+import '../core/theme.dart';
+import '../providers/locale_provider.dart';
+import '../providers/weather_provider.dart';
+import '../widgets/error_view.dart';
+
+class WeatherScreen extends StatelessWidget {
+  const WeatherScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final wp = Provider.of<WeatherProvider>(context);
+    final lang = Provider.of<LocaleProvider>(context).languageCode;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l10n.weatherTitle),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.my_location),
+            tooltip: l10n.useMyLocation,
+            onPressed: () => wp.fetchWeather(lang: lang, requestGps: true),
+          ),
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: l10n.refreshWeather,
+            onPressed: () => wp.fetchWeather(lang: lang),
+          ),
+        ],
+      ),
+      body: wp.isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : wp.errorMessage != null
+              ? ErrorView(
+                  message: wp.errorMessage!,
+                  onRetry: () => wp.fetchWeather(lang: lang),
+                  retryLabel: l10n.retry,
+                )
+              : _buildWeatherBody(context, wp.weatherData ?? {}, l10n),
+    );
+  }
+
+  Widget _buildWeatherBody(BuildContext context, Map<String, dynamic> data, AppLocalizations l10n) {
+    final city = data['city'] ?? 'Local Field';
+    final temp = data['temp'] ?? 28.5;
+    final feelsLike = data['feels_like'] ?? 30.0;
+    final condition = data['condition'] ?? 'Clear';
+    final humidity = data['humidity'] ?? 65;
+    final wind = data['wind_speed'] ?? 12.0;
+    final pressure = data['pressure'] ?? 1012;
+    final clouds = data['clouds'] ?? 40;
+    final rainInfo = data['rain_forecast_24h'] ?? {};
+    final bool rainExpected = rainInfo['expected'] == true;
+    final int rainProb = rainInfo['probability'] ?? 20;
+    final double rainAmount = (rainInfo['amount_mm'] as num?)?.toDouble() ?? 0.0;
+    final List<dynamic> forecast = data['forecast'] ?? [];
+
+    return RefreshIndicator(
+      onRefresh: () async {
+        final lang = Provider.of<LocaleProvider>(context, listen: false).languageCode;
+        await Provider.of<WeatherProvider>(context, listen: false).fetchWeather(lang: lang);
+      },
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Current Weather Card
+            Card(
+              elevation: 3,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              child: Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF2E7D32), Color(0xFF388E3C)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            city,
+                            style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        const Icon(Icons.wb_sunny_rounded, size: 36, color: Colors.amberAccent),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      "$temp°C",
+                      style: const TextStyle(fontSize: 48, fontWeight: FontWeight.bold, color: Colors.white),
+                    ),
+                    Text(
+                      condition,
+                      style: const TextStyle(fontSize: 18, color: Colors.white70, fontWeight: FontWeight.w500),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      "${l10n.feelsLike}: $feelsLike°C",
+                      style: const TextStyle(fontSize: 13, color: Colors.white60),
+                    ),
+                    const Divider(color: Colors.white24, height: 24),
+                    // Grid stats
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        Expanded(child: _buildMetric(Icons.water_drop, "$humidity%", l10n.humidity)),
+                        Expanded(child: _buildMetric(Icons.air, "$wind km/h", l10n.windSpeed)),
+                        Expanded(child: _buildMetric(Icons.speed, "$pressure hPa", l10n.airPressure)),
+                        Expanded(child: _buildMetric(Icons.cloud, "$clouds%", l10n.cloudCover)),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 14),
+
+            // 24h Rain Warning Banner
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: rainExpected ? Colors.blue.shade50 : Colors.green.shade50,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: rainExpected ? Colors.blue.shade300 : Colors.green.shade300),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    rainExpected ? Icons.thunderstorm : Icons.check_circle_outline,
+                    color: rainExpected ? Colors.blue.shade800 : AppTheme.primaryGreen,
+                    size: 28,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          rainExpected ? l10n.rainExpected : l10n.noRainExpected,
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                            color: rainExpected ? Colors.blue.shade900 : Colors.green.shade900,
+                          ),
+                        ),
+                        Text(
+                          "Rain probability: $rainProb% • ~$rainAmount mm",
+                          style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 18),
+
+            // 5-Day Forecast Header
+            Text(
+              l10n.fiveDayForecast,
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.black87),
+            ),
+            const SizedBox(height: 8),
+
+            // Forecast List
+            ...forecast.map((f) => _buildForecastRow(f)),
+
+            const SizedBox(height: 24),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMetric(IconData icon, String value, String label) {
+    return Column(
+      children: [
+        Icon(icon, color: Colors.white, size: 20),
+        const SizedBox(height: 4),
+        Text(
+          value,
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+          textAlign: TextAlign.center,
+        ),
+        Text(
+          label,
+          style: const TextStyle(color: Colors.white70, fontSize: 10),
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildForecastRow(dynamic f) {
+    final day = f['day_name'] ?? '';
+    final date = f['date'] ?? '';
+    final condition = f['condition'] ?? 'Clear';
+    final maxT = f['temp_max'] ?? 30.0;
+    final minT = f['temp_min'] ?? 20.0;
+    final rain = f['rain_mm'] ?? 0.0;
+
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: AppTheme.primaryGreen.withValues(alpha: 0.12),
+          child: const Icon(Icons.wb_sunny_outlined, color: AppTheme.primaryGreen, size: 22),
+        ),
+        title: Text("$day ($date)", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+        subtitle: Text(condition, style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
+        trailing: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Text("$maxT° / $minT°", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+            if (rain > 0)
+              Text("🌧️ ${rain}mm", style: const TextStyle(color: Colors.blue, fontSize: 11))
+            else
+              const Text("☀️ No Rain", style: TextStyle(color: Colors.grey, fontSize: 11)),
+          ],
+        ),
+      ),
+    );
+  }
+}

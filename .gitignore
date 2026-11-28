@@ -1,0 +1,50 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Python environment
+.env
+venv/
+.venv/
+env/
+ENV/
+
+# Database & Runtime Uploads
+*.db
+*.sqlite3
+backend/database/
+backend/uploads/*
+!backend/uploads/.gitkeep
+backend/data/uploads/*
+!backend/data/uploads/.gitkeep
+
+# Flutter / Dart
+mobile/.dart_tool/
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/.pub-cache/
+mobile/.pub/
+mobile/build/
+mobile/.packages
+
+# Android build outputs & local config
+mobile/android/.gradle/
+mobile/android/local.properties
+mobile/android/app/build/
+mobile/android/app/debug/
+mobile/android/app/profile/
+mobile/android/app/release/
+
+# IDE files
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+
+# Operating System Files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
