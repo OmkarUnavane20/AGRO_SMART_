@@ -10,7 +10,7 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appTitle => 'Smart Agriculture Assistant';
+  String get appTitle => 'Agro Smart';
 
   @override
   String get english => 'English';
@@ -361,4 +361,98 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get aboutDescription =>
       'Smart Agriculture Assistant is a complete decision-support system designed to empower Indian farmers with Machine Learning crop recommendations, CNN plant leaf disease diagnostics, Agmarknet price trend forecasts, weather-guided irrigation, and multi-lingual Gemini AI guidance.';
+
+  @override
+  String get welcomeBack => 'Welcome Back!';
+
+  @override
+  String get loginSubtitle => 'Login to continue to AgroSmart';
+
+  @override
+  String get createAccount => 'Create your AgroSmart account';
+
+  @override
+  String get fullNameLabel => 'Full name';
+
+  @override
+  String get emailLabel => 'Email address';
+
+  @override
+  String get mobileLabel => 'Mobile number (optional)';
+
+  @override
+  String get passwordLabel => 'Password';
+
+  @override
+  String get confirmPasswordLabel => 'Confirm password';
+
+  @override
+  String get loginButton => 'Login';
+
+  @override
+  String get registerButton => 'Register';
+
+  @override
+  String get registerNow => 'Register Now';
+
+  @override
+  String get alreadyHaveAccount => 'Already have an account? Login';
+
+  @override
+  String get passwordRules =>
+      'Use at least 8 characters with a letter and a number.';
+
+  @override
+  String get requiredField => 'This field is required.';
+
+  @override
+  String get invalidEmail => 'Enter a valid email address.';
+
+  @override
+  String get passwordMismatch => 'Passwords do not match.';
+
+  @override
+  String get mobileInvalid => 'Enter a valid mobile number.';
+
+  @override
+  String get emailAlreadyRegistered =>
+      'An account with this email already exists.';
+
+  @override
+  String get invalidCredentials => 'Email or password is incorrect.';
+
+  @override
+  String get requestFailed =>
+      'We could not complete that request. Check your connection and try again.';
+
+  @override
+  String get showPassword => 'Show password';
+
+  @override
+  String get hidePassword => 'Hide password';
+
+  @override
+  String get logout => 'Log out';
+
+  @override
+  String get registrationSuccess => 'Your account was created. Please log in.';
+
+  @override
+  String get logoutConfirmation => 'Are you sure you want to logout?';
+
+  @override
+  String get profileTitle => 'Profile';
+
+  @override
+  String get accountInformation => 'Account information';
+
+  @override
+  String get accountId => 'Account ID';
+
+  @override
+  String get profileUnavailable =>
+      'Profile information is currently unavailable.';
+
+  @override
+  String get notProvided => 'Not provided';
 }

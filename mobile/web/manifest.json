@@ -1,6 +1,6 @@
 {
-    "name": "mobile",
-    "short_name": "mobile",
+    "name": "Agro Smart",
+    "short_name": "Agro Smart",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

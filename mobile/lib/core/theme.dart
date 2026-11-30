@@ -3,7 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 class AppTheme {
   // Agricultural Color Palette
-  static const Color primaryGreen = Color(0xFF2E7D32); // Deep Lush Green
+  static const Color primaryGreen = Color(0xFF1B5E20);
   static const Color secondaryGreen = Color(0xFF4CAF50); // Vibrant Green
   static const Color accentGold = Color(0xFFF57F17); // Harvest Gold / Amber
   static const Color backgroundLight = Color(0xFFF8FAF7);

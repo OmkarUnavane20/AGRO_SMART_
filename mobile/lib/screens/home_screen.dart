@@ -11,6 +11,7 @@ import 'irrigation_screen.dart';
 import 'weather_screen.dart';
 import 'chatbot_screen.dart';
 import 'settings_screen.dart';
+import 'profile_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -35,21 +36,53 @@ class _HomeScreenState extends State<HomeScreen> {
     final weatherProv = Provider.of<WeatherProvider>(context);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.appTitle),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.settings),
-            tooltip: l10n.settings,
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const SettingsScreen()),
-              );
-            },
-          ),
-        ],
+     appBar: AppBar(
+  backgroundColor: const Color(0xFF1B5E20),
+  foregroundColor: Colors.white,
+  centerTitle: true,
+
+  leading: IconButton(
+    icon: const Icon(Icons.person_outline, color: Colors.white, size: 28),
+    tooltip: 'Profile',
+    onPressed: () {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const ProfileScreen()),
+      );
+    },
+  ),
+
+  title: Text(
+    l10n.appTitle,
+    style: const TextStyle(
+      color: Colors.white,
+      fontSize: 30,
+      fontWeight: FontWeight.bold,
+      letterSpacing: 1.2,
+    ),
+  ),
+
+  actions: [
+    IconButton(
+      icon: const Icon(
+        Icons.settings,
+        color: Colors.white,
+        size: 28,
       ),
+      tooltip: l10n.settings,
+      onPressed: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => const SettingsScreen(),
+          ),
+        );
+      },
+    ),
+  ],
+),
+
+
       body: RefreshIndicator(
         onRefresh: () async {
           final loc = Provider.of<LocaleProvider>(context, listen: false).languageCode;
@@ -64,7 +97,7 @@ class _HomeScreenState extends State<HomeScreen> {
               // Welcome header
               Text(
                 l10n.welcomeFarmer,
-                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppTheme.primaryGreen),
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppTheme.primaryGreen),
               ),
               const SizedBox(height: 10),
 

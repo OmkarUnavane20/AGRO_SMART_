@@ -4,21 +4,32 @@ from pathlib import Path
 import pytest
 import numpy as np
 import cv2
+import jwt
+from datetime import datetime, timezone
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.append(str(BASE_DIR))
 
 from app import create_app
-from database import db
+from database import User, db
 
 @pytest.fixture
 def client():
-    app = create_app()
-    app.config["TESTING"] = True
-    app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///:memory:"
+    secret = "test-only-secret-for-api-suite"
+    app = create_app({
+        "TESTING": True,
+        "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
+        "AUTH_TOKEN_SECRET": secret,
+    })
     with app.test_client() as client:
         with app.app_context():
             db.create_all()
+            user = User(id="api-test-user", full_name="API Test", email="api-test@example.test", password_hash="test-hash")
+            db.session.add(user)
+            db.session.commit()
+            now = int(datetime.now(timezone.utc).timestamp())
+            token = jwt.encode({"sub": user.id, "iat": now, "exp": now + 3600}, secret, algorithm="HS256")
+        client.environ_base["HTTP_AUTHORIZATION"] = f"Bearer {token}"
         yield client
 
 def test_health_check(client):

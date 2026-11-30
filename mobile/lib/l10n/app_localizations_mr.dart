@@ -10,7 +10,7 @@ class AppLocalizationsMr extends AppLocalizations {
   AppLocalizationsMr([String locale = 'mr']) : super(locale);
 
   @override
-  String get appTitle => 'स्मार्ट कृषी सहाय्यक';
+  String get appTitle => 'स्मार्ट शेती सहाय्यक';
 
   @override
   String get english => 'English (इंग्रजी)';
@@ -360,4 +360,96 @@ class AppLocalizationsMr extends AppLocalizations {
   @override
   String get aboutDescription =>
       'स्मार्ट कृषी सहाय्यक हे भारतीय शेतकरी बांधवांसाठी मशीन लर्निंग पीक शिफारस, पाने रोग निदान, अगमार्कनेट बाजारभाव अंदाज, सिंचन सहाय्य आणि बहुभाषिक कृषी मित्र देणारे संपूर्ण व्यासपीठ आहे.';
+
+  @override
+  String get welcomeBack => 'पुन्हा स्वागत!';
+
+  @override
+  String get loginSubtitle => 'AgroSmart चालू ठेवण्यासाठी लॉगिन करा';
+
+  @override
+  String get createAccount => 'तुमचे AgroSmart खाते तयार करा';
+
+  @override
+  String get fullNameLabel => 'पूर्ण नाव';
+
+  @override
+  String get emailLabel => 'ईमेल पत्ता';
+
+  @override
+  String get mobileLabel => 'मोबाईल क्रमांक (ऐच्छिक)';
+
+  @override
+  String get passwordLabel => 'पासवर्ड';
+
+  @override
+  String get confirmPasswordLabel => 'पासवर्ड पुन्हा लिहा';
+
+  @override
+  String get loginButton => 'लॉगिन';
+
+  @override
+  String get registerButton => 'नोंदणी करा';
+
+  @override
+  String get registerNow => 'आता नोंदणी करा';
+
+  @override
+  String get alreadyHaveAccount => 'आधीच खाते आहे? लॉगिन करा';
+
+  @override
+  String get passwordRules => 'किमान 8 अक्षरे, एक अक्षर आणि एक अंक वापरा.';
+
+  @override
+  String get requiredField => 'हे रकाने आवश्यक आहे.';
+
+  @override
+  String get invalidEmail => 'योग्य ईमेल पत्ता लिहा.';
+
+  @override
+  String get passwordMismatch => 'दोन्ही पासवर्ड जुळत नाहीत.';
+
+  @override
+  String get mobileInvalid => 'योग्य मोबाईल क्रमांक लिहा.';
+
+  @override
+  String get emailAlreadyRegistered => 'या ईमेलसाठी खाते आधीच आहे.';
+
+  @override
+  String get invalidCredentials => 'ईमेल किंवा पासवर्ड चुकीचा आहे.';
+
+  @override
+  String get requestFailed =>
+      'विनंती पूर्ण झाली नाही. संपर्क तपासून पुन्हा प्रयत्न करा.';
+
+  @override
+  String get showPassword => 'पासवर्ड दाखवा';
+
+  @override
+  String get hidePassword => 'पासवर्ड लपवा';
+
+  @override
+  String get logout => 'लॉग आउट';
+
+  @override
+  String get registrationSuccess => 'तुमचे खाते तयार झाले. कृपया लॉगिन करा.';
+
+  @override
+  String get logoutConfirmation =>
+      'तुम्हाला खात्री आहे का की तुम्हाला लॉग आउट करायचे आहे?';
+
+  @override
+  String get profileTitle => 'प्रोफाइल';
+
+  @override
+  String get accountInformation => 'खात्याची माहिती';
+
+  @override
+  String get accountId => 'खाते आयडी';
+
+  @override
+  String get profileUnavailable => 'प्रोफाइलची माहिती सध्या उपलब्ध नाही.';
+
+  @override
+  String get notProvided => 'दिलेली नाही';
 }
