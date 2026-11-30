@@ -1,4 +1,4 @@
-from flask import Flask, jsonify, send_from_directory
+from flask import Flask, app, jsonify, request, send_from_directory
 from flask_cors import CORS
 from config import Config, UPLOAD_DIR
 from database import db, init_db
@@ -10,10 +10,13 @@ from routes.price import price_bp
 from routes.irrigation import irrigation_bp
 from routes.weather import weather_bp
 from routes.chatbot import chatbot_bp
+from routes.auth import auth_bp, authenticate_request
 
-def create_app():
+def create_app(config_override=None):
     app = Flask(__name__)
     app.config.from_object(Config)
+    if config_override:
+        app.config.update(config_override)
 
     # Enable CORS for all routes (necessary for Flutter mobile app & web)
     CORS(app, resources={r"/api/*": {"origins": "*"}}, supports_credentials=True)
@@ -28,6 +31,16 @@ def create_app():
     app.register_blueprint(irrigation_bp)
     app.register_blueprint(weather_bp)
     app.register_blueprint(chatbot_bp)
+    app.register_blueprint(auth_bp)
+
+    @app.before_request
+    def require_api_authentication():
+        # Login/registration and health must remain reachable without a token.
+        if request.path in {"/api/auth/register", "/api/auth/login", "/api/auth/me", "/api/health"}:
+            return None
+        if request.path.startswith("/api/"):
+            return authenticate_request()
+        return None
 
     # Static file route for uploaded leaves/images
     @app.route("/uploads/<path:filename>")
@@ -64,8 +77,11 @@ def create_app():
     # Global Error Handlers
     @app.errorhandler(400)
     def bad_request(e):
-        return jsonify({"success": False, "data": None, "error": str(e.description if hasattr(e, 'description') else "Bad request")}), 400
-
+        return jsonify({
+        "success": False,
+        "data": None,
+        "error": str(e.description if hasattr(e, 'description') else "Bad request")
+    }), 400
     @app.errorhandler(404)
     def not_found(e):
         return jsonify({"success": False, "data": None, "error": "Requested API route not found"}), 404

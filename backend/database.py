@@ -7,12 +7,20 @@ db = SQLAlchemy()
 class User(db.Model):
     __tablename__ = "users"
     id = db.Column(db.String(100), primary_key=True)
+    # Nullable for compatibility with records created by older device-only builds.
+    full_name = db.Column(db.String(120), nullable=True)
+    email = db.Column(db.String(254), nullable=True)
+    mobile_number = db.Column(db.String(20), nullable=True)
+    password_hash = db.Column(db.String(255), nullable=True)
     preferred_language = db.Column(db.String(10), default="en", nullable=False)
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
 
     def to_dict(self):
         return {
             "id": self.id,
+            "full_name": self.full_name,
+            "email": self.email,
+            "mobile_number": self.mobile_number,
             "preferred_language": self.preferred_language,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
@@ -112,3 +120,22 @@ def init_db(app):
     db.init_app(app)
     with app.app_context():
         db.create_all()
+        # create_all does not add columns to an existing SQLite table. Keep existing
+        # device records and migrate the current users table in place.
+        if db.engine.dialect.name == "sqlite":
+            from sqlalchemy import inspect, text
+
+            columns = {column["name"] for column in inspect(db.engine).get_columns("users")}
+            additions = {
+                "full_name": "VARCHAR(120)",
+                "email": "VARCHAR(254)",
+                "mobile_number": "VARCHAR(20)",
+                "password_hash": "VARCHAR(255)",
+            }
+            with db.engine.begin() as connection:
+                for name, column_type in additions.items():
+                    if name not in columns:
+                        connection.execute(text(f"ALTER TABLE users ADD COLUMN {name} {column_type}"))
+                connection.execute(
+                    text("CREATE UNIQUE INDEX IF NOT EXISTS uq_users_email ON users (email)")
+                )

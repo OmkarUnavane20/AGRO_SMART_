@@ -4,7 +4,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/constants.dart';
 import '../core/theme.dart';
 import '../providers/locale_provider.dart';
+import '../services/auth_service.dart';
 import 'home_screen.dart';
+import 'login_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -26,10 +28,11 @@ class _SplashScreenState extends State<SplashScreen> {
     final prefs = await SharedPreferences.getInstance();
     final savedLang = prefs.getString(AppConstants.keyLanguage);
     if (savedLang != null) {
+      final user = await AuthService().getCurrentUser();
       if (mounted) {
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (_) => const HomeScreen()),
+          MaterialPageRoute(builder: (_) => user == null ? const LoginScreen() : const HomeScreen()),
         );
       }
     } else {
@@ -47,7 +50,7 @@ class _SplashScreenState extends State<SplashScreen> {
     if (mounted) {
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (_) => const HomeScreen()),
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
       );
     }
   }
@@ -73,32 +76,28 @@ class _SplashScreenState extends State<SplashScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Spacer(),
-              Container(
-                width: 100,
-                height: 100,
-                decoration: BoxDecoration(
-                  color: AppTheme.primaryGreen.withValues(alpha: 0.12),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.eco,
-                  size: 64,
-                  color: AppTheme.primaryGreen,
+              ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: Image.asset(
+                  'assets/app_logo.png',
+                  width: 110,
+                  height: 110,
+                  fit: BoxFit.contain,
                 ),
               ),
               const SizedBox(height: 20),
               const Text(
-                'Smart Agriculture Assistant',
+                'Agro Smart',
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 24,
+                  fontSize: 30,
                   fontWeight: FontWeight.bold,
                   color: AppTheme.primaryGreen,
                 ),
               ),
               const SizedBox(height: 6),
               const Text(
-                'स्मार्ट कृषी सहाय्यक • स्मार्ट कृषि सहायक',
+                'स्मार्ट कृषी सहाय्यक',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 16,

@@ -48,3 +48,9 @@ mobile/android/app/release/
 Thumbs.db
 desktop.ini
 *.log
+
+# Temporary search files
+*.code-search
+
+# Android generated build files
+/mobile/android/build/

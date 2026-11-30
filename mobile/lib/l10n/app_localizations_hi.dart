@@ -359,4 +359,95 @@ class AppLocalizationsHi extends AppLocalizations {
   @override
   String get aboutDescription =>
       'स्मार्ट कृषि सहायक भारतीय किसानों के लिए मशीन लर्निंग फसल सिफारिश, पत्ती रोग पहचान, एगमार्कनेट मंडी भाव रुझान, सिंचाई सलाह और बहुभाषी AI कृषि मित्र प्रदान करने वाला संपूर्ण ऐप है।';
+
+  @override
+  String get welcomeBack => 'वापस स्वागत है!';
+
+  @override
+  String get loginSubtitle => 'AgroSmart जारी रखने के लिए लॉगिन करें';
+
+  @override
+  String get createAccount => 'अपना AgroSmart खाता बनाएँ';
+
+  @override
+  String get fullNameLabel => 'पूरा नाम';
+
+  @override
+  String get emailLabel => 'ईमेल पता';
+
+  @override
+  String get mobileLabel => 'मोबाइल नंबर (वैकल्पिक)';
+
+  @override
+  String get passwordLabel => 'पासवर्ड';
+
+  @override
+  String get confirmPasswordLabel => 'पासवर्ड की पुष्टि करें';
+
+  @override
+  String get loginButton => 'लॉगिन';
+
+  @override
+  String get registerButton => 'रजिस्टर';
+
+  @override
+  String get registerNow => 'अभी रजिस्टर करें';
+
+  @override
+  String get alreadyHaveAccount => 'पहले से खाता है? लॉगिन करें';
+
+  @override
+  String get passwordRules => 'कम से कम 8 अक्षर, एक अक्षर और एक अंक रखें।';
+
+  @override
+  String get requiredField => 'यह ज़रूरी है।';
+
+  @override
+  String get invalidEmail => 'सही ईमेल पता दर्ज करें।';
+
+  @override
+  String get passwordMismatch => 'पासवर्ड मेल नहीं खाते।';
+
+  @override
+  String get mobileInvalid => 'सही मोबाइल नंबर दर्ज करें।';
+
+  @override
+  String get emailAlreadyRegistered => 'इस ईमेल से खाता पहले से है।';
+
+  @override
+  String get invalidCredentials => 'ईमेल या पासवर्ड गलत है।';
+
+  @override
+  String get requestFailed =>
+      'अनुरोध पूरा नहीं हुआ। कनेक्शन जाँचें और फिर कोशिश करें।';
+
+  @override
+  String get showPassword => 'पासवर्ड दिखाएँ';
+
+  @override
+  String get hidePassword => 'पासवर्ड छिपाएँ';
+
+  @override
+  String get logout => 'लॉग आउट';
+
+  @override
+  String get registrationSuccess => 'आपका खाता बन गया है। कृपया लॉगिन करें।';
+
+  @override
+  String get logoutConfirmation => 'क्या आप वाकई लॉग आउट करना चाहते हैं?';
+
+  @override
+  String get profileTitle => 'प्रोफ़ाइल';
+
+  @override
+  String get accountInformation => 'खाते की जानकारी';
+
+  @override
+  String get accountId => 'खाता आईडी';
+
+  @override
+  String get profileUnavailable => 'प्रोफ़ाइल की जानकारी अभी उपलब्ध नहीं है।';
+
+  @override
+  String get notProvided => 'उपलब्ध नहीं';
 }

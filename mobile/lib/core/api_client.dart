@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'token_storage.dart';
 import 'constants.dart';
 
 class ApiException implements Exception {
@@ -39,7 +40,7 @@ class ApiClient {
     }
 
     try {
-      final response = await http.get(uri).timeout(timeoutDuration);
+      final response = await http.get(uri, headers: await _headers()).timeout(timeoutDuration);
       return _processResponse(response);
     } on SocketException {
       throw ApiException('Cannot reach the server. Please verify your internet or backend IP address in Settings.');
@@ -67,7 +68,7 @@ class ApiClient {
 
       final response = await http.post(
         uri,
-        headers: {'Content-Type': 'application/json'},
+        headers: await _headers(json: true),
         body: jsonEncode(fullBody),
       ).timeout(timeoutDuration);
       return _processResponse(response);
@@ -90,6 +91,7 @@ class ApiClient {
 
     try {
       final request = http.MultipartRequest('POST', uri);
+      request.headers.addAll(await _headers());
       if (fields != null) {
         request.fields.addAll(fields);
       }
@@ -108,6 +110,16 @@ class ApiClient {
       if (e is ApiException) rethrow;
       throw ApiException('Image upload error: $e');
     }
+  }
+
+  static Future<Map<String, String>> _headers({bool json = false}) async {
+    final headers = <String, String>{};
+    if (json) headers['Content-Type'] = 'application/json';
+    final token = await TokenStorage.read();
+    if (token != null && token.isNotEmpty) {
+      headers['Authorization'] = 'Bearer $token';
+    }
+    return headers;
   }
 
   static Map<String, dynamic> _processResponse(http.Response response) {
