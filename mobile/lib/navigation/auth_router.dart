@@ -1,0 +1,65 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../core/theme.dart';
+import '../providers/auth_provider.dart';
+import '../screens/auth/welcome_screen.dart';
+import '../screens/auth/account_disabled_screen.dart';
+import '../screens/admin/admin_dashboard.dart';
+import '../screens/home_screen.dart';
+
+class AuthRouter extends StatelessWidget {
+  const AuthRouter({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = Provider.of<AuthProvider>(context);
+
+    switch (auth.status) {
+      case AuthStatus.initial:
+      case AuthStatus.authenticating:
+        return const Scaffold(
+          backgroundColor: AppTheme.primaryGreen,
+          body: Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                CircularProgressIndicator(color: Colors.white),
+                SizedBox(height: 16),
+                Text(
+                  'AgroSmart',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1.1,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+
+      case AuthStatus.accountDisabled:
+        return const AccountDisabledScreen();
+
+      case AuthStatus.authenticated:
+        final user = auth.currentUser;
+        if (user == null || user.isDisabled) {
+          return const AccountDisabledScreen();
+        }
+        if (user.isAdmin) {
+          return const AdminDashboard();
+        }
+        if (user.isFarmer) {
+          return const HomeScreen(); // Acts as the comprehensive Farmer Dashboard
+        }
+        // Unknown or invalid role
+        return const WelcomeScreen();
+
+      case AuthStatus.unauthenticated:
+      case AuthStatus.error:
+      default:
+        return const WelcomeScreen();
+    }
+  }
+}

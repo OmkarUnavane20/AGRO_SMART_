@@ -2,6 +2,7 @@ from flask import Flask, app, jsonify, request, send_from_directory
 from flask_cors import CORS
 from config import Config, UPLOAD_DIR
 from database import db, init_db
+from services.firebase_service import init_firebase
 
 # Import blueprint routes
 from routes.crop import crop_bp
@@ -21,8 +22,9 @@ def create_app(config_override=None):
     # Enable CORS for all routes (necessary for Flutter mobile app & web)
     CORS(app, resources={r"/api/*": {"origins": "*"}}, supports_credentials=True)
 
-    # Initialize SQLite database
+    # Initialize SQLite database & Firebase Admin SDK
     init_db(app)
+    init_firebase()
 
     # Register blueprints
     app.register_blueprint(crop_bp)
@@ -35,8 +37,11 @@ def create_app(config_override=None):
 
     @app.before_request
     def require_api_authentication():
-        # Login/registration and health must remain reachable without a token.
-        if request.path in {"/api/auth/register", "/api/auth/login", "/api/auth/me", "/api/health"}:
+        # Allow CORS preflight requests
+        if request.method == "OPTIONS":
+            return None
+        # Registration and health check must remain reachable without prior session
+        if request.path in {"/api/auth/register", "/api/health"} or request.path.startswith("/uploads/"):
             return None
         if request.path.startswith("/api/"):
             return authenticate_request()

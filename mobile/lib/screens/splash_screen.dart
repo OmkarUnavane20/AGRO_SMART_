@@ -3,10 +3,8 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/constants.dart';
 import '../core/theme.dart';
+import '../navigation/auth_router.dart';
 import '../providers/locale_provider.dart';
-import '../services/auth_service.dart';
-import 'home_screen.dart';
-import 'login_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -28,11 +26,10 @@ class _SplashScreenState extends State<SplashScreen> {
     final prefs = await SharedPreferences.getInstance();
     final savedLang = prefs.getString(AppConstants.keyLanguage);
     if (savedLang != null) {
-      final user = await AuthService().getCurrentUser();
       if (mounted) {
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (_) => user == null ? const LoginScreen() : const HomeScreen()),
+          MaterialPageRoute(builder: (_) => const AuthRouter()),
         );
       }
     } else {
@@ -50,7 +47,7 @@ class _SplashScreenState extends State<SplashScreen> {
     if (mounted) {
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
+        MaterialPageRoute(builder: (_) => const AuthRouter()),
       );
     }
   }

@@ -10,6 +10,12 @@ venv/
 env/
 ENV/
 
+# Firebase Service Account Credentials & Mobile Configs (NEVER COMMIT SENSITIVE KEYS)
+*serviceAccountKey*.json
+*firebase-adminsdk*.json
+*.pem
+*.key
+
 # Database & Runtime Uploads
 *.db
 *.sqlite3

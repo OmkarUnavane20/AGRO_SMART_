@@ -3,8 +3,10 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 
+import 'config/firebase_config.dart';
 import 'core/constants.dart';
 import 'core/theme.dart';
+import 'providers/auth_provider.dart';
 import 'providers/locale_provider.dart';
 import 'providers/server_provider.dart';
 import 'providers/weather_provider.dart';
@@ -12,12 +14,15 @@ import 'screens/splash_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await FirebaseConfig.initialize();
+
   runApp(
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => LocaleProvider()),
         ChangeNotifierProvider(create: (_) => ServerProvider()),
         ChangeNotifierProvider(create: (_) => WeatherProvider()),
+        ChangeNotifierProvider(create: (_) => AuthProvider()),
       ],
       child: const SmartAgriApp(),
     ),

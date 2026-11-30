@@ -1,0 +1,574 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../core/theme.dart';
+import '../../models/user_model.dart';
+import '../../providers/auth_provider.dart';
+import '../../services/auth_service.dart';
+import '../../utils/notification_helper.dart';
+
+class AdminDashboard extends StatefulWidget {
+  const AdminDashboard({super.key});
+
+  @override
+  State<AdminDashboard> createState() => _AdminDashboardState();
+}
+
+class _AdminDashboardState extends State<AdminDashboard> {
+  final AuthService _authService = AuthService();
+  final TextEditingController _searchController = TextEditingController();
+
+  List<UserModel> _allFarmers = [];
+  List<UserModel> _filteredFarmers = [];
+  Map<String, int> _metrics = {
+    'total_farmers': 0,
+    'active_farmers': 0,
+    'disabled_farmers': 0,
+  };
+
+  bool _isLoading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDashboardData();
+    _searchController.addListener(_onSearchChanged);
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _onSearchChanged() {
+    final query = _searchController.text.trim().toLowerCase();
+    setState(() {
+      if (query.isEmpty) {
+        _filteredFarmers = List.from(_allFarmers);
+      } else {
+        _filteredFarmers = _allFarmers.where((farmer) {
+          final name = farmer.name.toLowerCase();
+          final email = farmer.email.toLowerCase();
+          final mobile = (farmer.mobile ?? '').toLowerCase();
+          final district = (farmer.district ?? '').toLowerCase();
+          return name.contains(query) ||
+              email.contains(query) ||
+              mobile.contains(query) ||
+              district.contains(query);
+        }).toList();
+      }
+    });
+  }
+
+  Future<void> _loadDashboardData() async {
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+
+    try {
+      final farmers = await _authService.fetchFarmers();
+      final metrics = await _authService.fetchAdminMetrics();
+
+      if (!mounted) return;
+      setState(() {
+        _allFarmers = farmers;
+        _filteredFarmers = List.from(farmers);
+        _metrics = metrics;
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.toString();
+        _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _toggleFarmerStatus(UserModel farmer) async {
+    final newStatus = farmer.isActive ? 'disabled' : 'active';
+    final actionName = farmer.isActive ? 'Deactivate' : 'Activate';
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('$actionName Account'),
+        content: Text(
+          farmer.isActive
+              ? 'Are you sure you want to deactivate ${farmer.name}\'s account? They will be locked out of the application until reactivated.'
+              : 'Reactivate ${farmer.name}\'s account and restore their application access?',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: farmer.isActive ? Colors.red.shade700 : AppTheme.primaryGreen,
+              foregroundColor: Colors.white,
+            ),
+            child: Text(actionName),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    try {
+      await _authService.updateFarmerStatus(farmer.uid, newStatus);
+      NotificationHelper.show(
+        context,
+        '${farmer.name}\'s account is now $newStatus.',
+        isError: false,
+      );
+      _loadDashboardData();
+    } catch (e) {
+      NotificationHelper.show(context, 'Status update failed: $e', isError: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = Provider.of<AuthProvider>(context);
+    final admin = auth.currentUser;
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFF6F8F6),
+      appBar: AppBar(
+        title: const Text('Admin Dashboard', style: TextStyle(fontWeight: FontWeight.bold)),
+        backgroundColor: const Color(0xFF1B5E20),
+        foregroundColor: Colors.white,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Refresh Data',
+            onPressed: _loadDashboardData,
+          ),
+          IconButton(
+            icon: const Icon(Icons.logout),
+            tooltip: 'Logout',
+            onPressed: () async {
+              final confirm = await showDialog<bool>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: const Text('Confirm Logout'),
+                  content: const Text('Are you sure you want to sign out from the Admin Portal?'),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                    ElevatedButton(
+                      onPressed: () => Navigator.pop(ctx, true),
+                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1B5E20)),
+                      child: const Text('Logout', style: TextStyle(color: Colors.white)),
+                    ),
+                  ],
+                ),
+              );
+              if (confirm == true) {
+                auth.logout();
+              }
+            },
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: _loadDashboardData,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Admin Greeting Header
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: Colors.grey.shade200),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.03),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 26,
+                        backgroundColor: const Color(0xFF1B5E20).withValues(alpha: 0.12),
+                        child: const Icon(Icons.shield, color: Color(0xFF1B5E20), size: 28),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              admin?.name ?? 'AgroSmart Admin',
+                              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              admin?.email ?? 'admin@agrosmart.app',
+                              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE8F5E9),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: const Color(0xFF2E7D32)),
+                        ),
+                        child: const Text(
+                          'ADMIN',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF1B5E20),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // Metrics Row
+                Row(
+                  children: [
+                    Expanded(
+                      child: _MetricCard(
+                        title: 'Total Farmers',
+                        value: _metrics['total_farmers']?.toString() ?? '0',
+                        icon: Icons.people_outline,
+                        color: const Color(0xFF1B5E20),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _MetricCard(
+                        title: 'Active',
+                        value: _metrics['active_farmers']?.toString() ?? '0',
+                        icon: Icons.check_circle_outline,
+                        color: Colors.green.shade700,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _MetricCard(
+                        title: 'Disabled',
+                        value: _metrics['disabled_farmers']?.toString() ?? '0',
+                        icon: Icons.pause_circle_outline,
+                        color: Colors.orange.shade800,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+
+                // Search Bar
+                TextField(
+                  controller: _searchController,
+                  decoration: InputDecoration(
+                    hintText: 'Search by farmer name, email, mobile...',
+                    prefixIcon: const Icon(Icons.search, color: Color(0xFF1B5E20)),
+                    suffixIcon: _searchController.text.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear),
+                            onPressed: () => _searchController.clear(),
+                          )
+                        : null,
+                    filled: true,
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide(color: Colors.grey.shade300),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide(color: Colors.grey.shade300),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // Farmers Section Header
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Registered Farmers (${_filteredFarmers.length})',
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    ),
+                    if (_isLoading)
+                      const SizedBox(
+                        height: 16,
+                        width: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF1B5E20)),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+
+                // Farmer List
+                if (_isLoading && _allFarmers.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 40),
+                    child: Center(child: CircularProgressIndicator(color: Color(0xFF1B5E20))),
+                  )
+                else if (_error != null && _allFarmers.isEmpty)
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: Colors.red.shade50,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      children: [
+                        Icon(Icons.error_outline, color: Colors.red.shade700, size: 36),
+                        const SizedBox(height: 8),
+                        Text(_error!, textAlign: TextAlign.center, style: TextStyle(color: Colors.red.shade800)),
+                        const SizedBox(height: 12),
+                        ElevatedButton(onPressed: _loadDashboardData, child: const Text('Retry')),
+                      ],
+                    ),
+                  )
+                else if (_filteredFarmers.isEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
+                    alignment: Alignment.center,
+                    child: Column(
+                      children: [
+                        Icon(Icons.person_search_outlined, size: 48, color: Colors.grey.shade400),
+                        const SizedBox(height: 12),
+                        Text(
+                          _searchController.text.isEmpty
+                              ? 'No registered farmers found.'
+                              : 'No farmers matching "${_searchController.text}".',
+                          style: TextStyle(color: Colors.grey.shade600),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  ListView.separated(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: _filteredFarmers.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    itemBuilder: (ctx, index) {
+                      final farmer = _filteredFarmers[index];
+                      return _FarmerItemCard(
+                        farmer: farmer,
+                        onToggleStatus: () => _toggleFarmerStatus(farmer),
+                      );
+                    },
+                  ),
+                const SizedBox(height: 20),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MetricCard extends StatelessWidget {
+  final String title;
+  final String value;
+  final IconData icon;
+  final Color color;
+
+  const _MetricCard({
+    required this.title,
+    required this.value,
+    required this.icon,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        children: [
+          Icon(icon, color: color, size: 24),
+          const SizedBox(height: 6),
+          Text(
+            value,
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: color),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            title,
+            style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FarmerItemCard extends StatelessWidget {
+  final UserModel farmer;
+  final VoidCallback onToggleStatus;
+
+  const _FarmerItemCard({
+    required this.farmer,
+    required this.onToggleStatus,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isActive = farmer.isActive;
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isActive ? Colors.grey.shade200 : Colors.red.shade200,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CircleAvatar(
+                backgroundColor: isActive
+                    ? AppTheme.primaryGreen.withValues(alpha: 0.12)
+                    : Colors.red.shade50,
+                child: Icon(
+                  Icons.person,
+                  color: isActive ? AppTheme.primaryGreen : Colors.red.shade700,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      farmer.name,
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      farmer.email,
+                      style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                    ),
+                    if (farmer.mobile != null && farmer.mobile!.isNotEmpty)
+                      Text(
+                        'Mobile: ${farmer.mobile}',
+                        style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                      ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: isActive ? Colors.green.shade50 : Colors.red.shade50,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: isActive ? Colors.green.shade400 : Colors.red.shade400,
+                  ),
+                ),
+                child: Text(
+                  isActive ? 'Active' : 'Disabled',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: isActive ? Colors.green.shade800 : Colors.red.shade800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if ((farmer.village?.isNotEmpty == true) || (farmer.district?.isNotEmpty == true)) ...[
+            const Divider(height: 18),
+            Row(
+              children: [
+                Icon(Icons.location_on_outlined, size: 14, color: Colors.grey.shade600),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    [farmer.village, farmer.district, farmer.state]
+                        .where((s) => s != null && s.isNotEmpty)
+                        .join(', '),
+                    style: TextStyle(fontSize: 11.5, color: Colors.grey.shade700),
+                  ),
+                ),
+                InkWell(
+                  onTap: onToggleStatus,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: isActive ? Colors.red.shade50 : Colors.green.shade50,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: isActive ? Colors.red.shade300 : Colors.green.shade300,
+                      ),
+                    ),
+                    child: Text(
+                      isActive ? 'Deactivate' : 'Activate',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: isActive ? Colors.red.shade700 : Colors.green.shade800,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ] else ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: InkWell(
+                onTap: onToggleStatus,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: isActive ? Colors.red.shade50 : Colors.green.shade50,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: isActive ? Colors.red.shade300 : Colors.green.shade300,
+                    ),
+                  ),
+                  child: Text(
+                    isActive ? 'Deactivate' : 'Activate',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: isActive ? Colors.red.shade700 : Colors.green.shade800,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

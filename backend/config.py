@@ -38,3 +38,8 @@ class Config:
     
     # Cache duration in seconds (10 minutes for weather)
     WEATHER_CACHE_DURATION = 600
+
+    # Firebase Admin SDK configuration
+    FIREBASE_CREDENTIALS_PATH = os.getenv("FIREBASE_CREDENTIALS_PATH", str(BASE_DIR / "serviceAccountKey.json"))
+    FIREBASE_SERVICE_ACCOUNT_JSON = os.getenv("FIREBASE_SERVICE_ACCOUNT_JSON", "")
+    FIREBASE_PROJECT_ID = os.getenv("FIREBASE_PROJECT_ID", "")
