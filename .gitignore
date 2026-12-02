@@ -19,7 +19,11 @@ ENV/
 # Database & Runtime Uploads
 *.db
 *.sqlite3
+backend/.dev_firestore_users.json
 backend/database/
+backend/ml/models/*.pt
+backend/ml/models/*.pth
+backend/data/sample_leaves/
 backend/uploads/*
 !backend/uploads/.gitkeep
 backend/data/uploads/*

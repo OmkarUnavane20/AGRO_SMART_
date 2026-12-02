@@ -14,5 +14,7 @@ opencv-python-headless==5.0.0.93
 pillow==12.3.0
 pytest==9.1.1
 firebase-admin>=7.0.0
+torch>=2.5.0
+huggingface-hub>=0.25.0
 gunicorn>=21.2.0; sys_platform != "win32"
 waitress>=2.1.2; sys_platform == "win32"

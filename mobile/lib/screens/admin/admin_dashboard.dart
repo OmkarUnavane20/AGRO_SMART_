@@ -118,6 +118,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
 
     try {
       await _authService.updateFarmerStatus(farmer.uid, newStatus);
+      if (!mounted) return;
       NotificationHelper.show(
         context,
         '${farmer.name}\'s account is now $newStatus.',
@@ -125,6 +126,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
       );
       _loadDashboardData();
     } catch (e) {
+      if (!mounted) return;
       NotificationHelper.show(context, 'Status update failed: $e', isError: true);
     }
   }
@@ -133,13 +135,12 @@ class _AdminDashboardState extends State<AdminDashboard> {
   Widget build(BuildContext context) {
     final auth = Provider.of<AuthProvider>(context);
     final admin = auth.currentUser;
+    final colors = AppTheme.colors(context);
+    final isDark = AppTheme.isDark(context);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F8F6),
       appBar: AppBar(
         title: const Text('Admin Dashboard', style: TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: const Color(0xFF1B5E20),
-        foregroundColor: Colors.white,
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -159,14 +160,13 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
                     ElevatedButton(
                       onPressed: () => Navigator.pop(ctx, true),
-                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1B5E20)),
-                      child: const Text('Logout', style: TextStyle(color: Colors.white)),
+                      child: const Text('Logout'),
                     ),
                   ],
                 ),
               );
               if (confirm == true) {
-                auth.logout();
+                await auth.logout();
               }
             },
           ),
@@ -185,9 +185,9 @@ class _AdminDashboardState extends State<AdminDashboard> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: colors.surface,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Colors.grey.shade200),
+                    border: Border.all(color: colors.border),
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black.withValues(alpha: 0.03),
@@ -200,8 +200,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     children: [
                       CircleAvatar(
                         radius: 26,
-                        backgroundColor: const Color(0xFF1B5E20).withValues(alpha: 0.12),
-                        child: const Icon(Icons.shield, color: Color(0xFF1B5E20), size: 28),
+                        backgroundColor: colors.primary.withValues(alpha: 0.14),
+                        child: Icon(Icons.shield, color: colors.primary, size: 28),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -210,12 +210,16 @@ class _AdminDashboardState extends State<AdminDashboard> {
                           children: [
                             Text(
                               admin?.name ?? 'AgroSmart Admin',
-                              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                color: colors.primaryText,
+                              ),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               admin?.email ?? 'admin@agrosmart.app',
-                              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                              style: TextStyle(fontSize: 12, color: colors.secondaryText),
                             ),
                           ],
                         ),
@@ -223,16 +227,16 @@ class _AdminDashboardState extends State<AdminDashboard> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE8F5E9),
+                          color: colors.softGreen,
                           borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: const Color(0xFF2E7D32)),
+                          border: Border.all(color: colors.primary.withValues(alpha: 0.6)),
                         ),
-                        child: const Text(
+                        child: Text(
                           'ADMIN',
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF1B5E20),
+                            color: colors.primary,
                           ),
                         ),
                       ),
@@ -249,7 +253,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                         title: 'Total Farmers',
                         value: _metrics['total_farmers']?.toString() ?? '0',
                         icon: Icons.people_outline,
-                        color: const Color(0xFF1B5E20),
+                        color: colors.primary,
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -258,7 +262,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                         title: 'Active',
                         value: _metrics['active_farmers']?.toString() ?? '0',
                         icon: Icons.check_circle_outline,
-                        color: Colors.green.shade700,
+                        color: colors.secondary,
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -267,7 +271,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                         title: 'Disabled',
                         value: _metrics['disabled_farmers']?.toString() ?? '0',
                         icon: Icons.pause_circle_outline,
-                        color: Colors.orange.shade800,
+                        color: isDark ? colors.accent : Colors.orange.shade800,
                       ),
                     ),
                   ],
@@ -279,7 +283,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   controller: _searchController,
                   decoration: InputDecoration(
                     hintText: 'Search by farmer name, email, mobile...',
-                    prefixIcon: const Icon(Icons.search, color: Color(0xFF1B5E20)),
+                    prefixIcon: Icon(Icons.search, color: colors.primary),
                     suffixIcon: _searchController.text.isNotEmpty
                         ? IconButton(
                             icon: const Icon(Icons.clear),
@@ -287,14 +291,14 @@ class _AdminDashboardState extends State<AdminDashboard> {
                           )
                         : null,
                     filled: true,
-                    fillColor: Colors.white,
+                    fillColor: colors.surface,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(color: Colors.grey.shade300),
+                      borderSide: BorderSide(color: colors.border),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(color: Colors.grey.shade300),
+                      borderSide: BorderSide(color: colors.border),
                     ),
                   ),
                 ),
@@ -306,13 +310,17 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   children: [
                     Text(
                       'Registered Farmers (${_filteredFarmers.length})',
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: colors.primaryText,
+                      ),
                     ),
                     if (_isLoading)
-                      const SizedBox(
+                      SizedBox(
                         height: 16,
                         width: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF1B5E20)),
+                        child: CircularProgressIndicator(strokeWidth: 2, color: colors.primary),
                       ),
                   ],
                 ),
@@ -320,22 +328,23 @@ class _AdminDashboardState extends State<AdminDashboard> {
 
                 // Farmer List
                 if (_isLoading && _allFarmers.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 40),
-                    child: Center(child: CircularProgressIndicator(color: Color(0xFF1B5E20))),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 40),
+                    child: Center(child: CircularProgressIndicator(color: colors.primary)),
                   )
                 else if (_error != null && _allFarmers.isEmpty)
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      color: Colors.red.shade50,
+                      color: colors.errorBg,
                       borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: colors.errorBorder),
                     ),
                     child: Column(
                       children: [
-                        Icon(Icons.error_outline, color: Colors.red.shade700, size: 36),
+                        Icon(Icons.error_outline, color: colors.errorText, size: 36),
                         const SizedBox(height: 8),
-                        Text(_error!, textAlign: TextAlign.center, style: TextStyle(color: Colors.red.shade800)),
+                        Text(_error!, textAlign: TextAlign.center, style: TextStyle(color: colors.errorText)),
                         const SizedBox(height: 12),
                         ElevatedButton(onPressed: _loadDashboardData, child: const Text('Retry')),
                       ],
@@ -347,13 +356,13 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     alignment: Alignment.center,
                     child: Column(
                       children: [
-                        Icon(Icons.person_search_outlined, size: 48, color: Colors.grey.shade400),
+                        Icon(Icons.person_search_outlined, size: 48, color: colors.secondaryText.withValues(alpha: 0.7)),
                         const SizedBox(height: 12),
                         Text(
                           _searchController.text.isEmpty
                               ? 'No registered farmers found.'
                               : 'No farmers matching "${_searchController.text}".',
-                          style: TextStyle(color: Colors.grey.shade600),
+                          style: TextStyle(color: colors.secondaryText),
                         ),
                       ],
                     ),
@@ -363,7 +372,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
                     itemCount: _filteredFarmers.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
                     itemBuilder: (ctx, index) {
                       final farmer = _filteredFarmers[index];
                       return _FarmerItemCard(
@@ -397,12 +406,13 @@ class _MetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.colors(context);
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: colors.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: colors.border),
       ),
       child: Column(
         children: [
@@ -415,7 +425,7 @@ class _MetricCard extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             title,
-            style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+            style: TextStyle(fontSize: 11, color: colors.secondaryText),
             textAlign: TextAlign.center,
           ),
         ],
@@ -433,17 +443,42 @@ class _FarmerItemCard extends StatelessWidget {
     required this.onToggleStatus,
   });
 
+  Widget _buildToggleButton(AgroColors colors, bool isActive) {
+    return InkWell(
+      onTap: onToggleStatus,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: isActive ? colors.errorBg : colors.softGreen,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: isActive ? colors.errorBorder : colors.primary.withValues(alpha: 0.5),
+          ),
+        ),
+        child: Text(
+          isActive ? 'Deactivate' : 'Activate',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.bold,
+            color: isActive ? colors.errorText : colors.primary,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isActive = farmer.isActive;
+    final colors = AppTheme.colors(context);
 
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: colors.surface,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: isActive ? Colors.grey.shade200 : Colors.red.shade200,
+          color: isActive ? colors.border : colors.errorBorder,
         ),
       ),
       child: Column(
@@ -454,11 +489,11 @@ class _FarmerItemCard extends StatelessWidget {
             children: [
               CircleAvatar(
                 backgroundColor: isActive
-                    ? AppTheme.primaryGreen.withValues(alpha: 0.12)
-                    : Colors.red.shade50,
+                    ? colors.primary.withValues(alpha: 0.14)
+                    : colors.errorBg,
                 child: Icon(
                   Icons.person,
-                  color: isActive ? AppTheme.primaryGreen : Colors.red.shade700,
+                  color: isActive ? colors.primary : colors.errorText,
                 ),
               ),
               const SizedBox(width: 12),
@@ -468,17 +503,21 @@ class _FarmerItemCard extends StatelessWidget {
                   children: [
                     Text(
                       farmer.name,
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                        color: colors.primaryText,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       farmer.email,
-                      style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                      style: TextStyle(fontSize: 12, color: colors.secondaryText),
                     ),
                     if (farmer.mobile != null && farmer.mobile!.isNotEmpty)
                       Text(
                         'Mobile: ${farmer.mobile}',
-                        style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                        style: TextStyle(fontSize: 12, color: colors.secondaryText),
                       ),
                   ],
                 ),
@@ -486,10 +525,10 @@ class _FarmerItemCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: isActive ? Colors.green.shade50 : Colors.red.shade50,
+                  color: isActive ? colors.softGreen : colors.errorBg,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: isActive ? Colors.green.shade400 : Colors.red.shade400,
+                    color: isActive ? colors.primary.withValues(alpha: 0.6) : colors.errorBorder,
                   ),
                 ),
                 child: Text(
@@ -497,7 +536,7 @@ class _FarmerItemCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
-                    color: isActive ? Colors.green.shade800 : Colors.red.shade800,
+                    color: isActive ? colors.primary : colors.errorText,
                   ),
                 ),
               ),
@@ -507,64 +546,24 @@ class _FarmerItemCard extends StatelessWidget {
             const Divider(height: 18),
             Row(
               children: [
-                Icon(Icons.location_on_outlined, size: 14, color: Colors.grey.shade600),
+                Icon(Icons.location_on_outlined, size: 14, color: colors.secondaryText),
                 const SizedBox(width: 4),
                 Expanded(
                   child: Text(
                     [farmer.village, farmer.district, farmer.state]
                         .where((s) => s != null && s.isNotEmpty)
                         .join(', '),
-                    style: TextStyle(fontSize: 11.5, color: Colors.grey.shade700),
+                    style: TextStyle(fontSize: 11.5, color: colors.secondaryText),
                   ),
                 ),
-                InkWell(
-                  onTap: onToggleStatus,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: isActive ? Colors.red.shade50 : Colors.green.shade50,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: isActive ? Colors.red.shade300 : Colors.green.shade300,
-                      ),
-                    ),
-                    child: Text(
-                      isActive ? 'Deactivate' : 'Activate',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: isActive ? Colors.red.shade700 : Colors.green.shade800,
-                      ),
-                    ),
-                  ),
-                ),
+                _buildToggleButton(colors, isActive),
               ],
             ),
           ] else ...[
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerRight,
-              child: InkWell(
-                onTap: onToggleStatus,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: isActive ? Colors.red.shade50 : Colors.green.shade50,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: isActive ? Colors.red.shade300 : Colors.green.shade300,
-                    ),
-                  ),
-                  child: Text(
-                    isActive ? 'Deactivate' : 'Activate',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      color: isActive ? Colors.red.shade700 : Colors.green.shade800,
-                    ),
-                  ),
-                ),
-              ),
+              child: _buildToggleButton(colors, isActive),
             ),
           ],
         ],

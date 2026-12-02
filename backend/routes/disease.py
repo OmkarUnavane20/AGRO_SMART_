@@ -1,13 +1,16 @@
-import os
 import json
+import logging
 import uuid
 from pathlib import Path
-from flask import Blueprint, request, jsonify, current_app
-from werkzeug.utils import secure_filename
-import cv2
-import numpy as np
+
 import joblib
-from database import db, DiseaseHistory
+from flask import Blueprint, jsonify, request
+from werkzeug.utils import secure_filename
+
+from database import DiseaseHistory, db
+from ml.disease_cnn import QualityGateError, get_disease_engine, to_kb_class_name
+
+logger = logging.getLogger(__name__)
 
 disease_bp = Blueprint("disease", __name__, url_prefix="/api/disease")
 
@@ -17,7 +20,6 @@ DATA_DIR = BASE_DIR / "data"
 UPLOAD_DIR = BASE_DIR / "uploads"
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
-MODEL_KERAS_PATH = MODELS_DIR / "plant_disease_model.keras"
 MODEL_PKL_PATH = MODELS_DIR / "disease_classifier.pkl"
 CLASS_NAMES_PATH = MODELS_DIR / "class_names.json"
 KNOWLEDGE_PATH = DATA_DIR / "disease_knowledge.json"
@@ -26,33 +28,70 @@ MESSAGES = {
     "no_file": {
         "en": "No image file provided in upload.",
         "mr": "अपलोड करण्यासाठी कोणतीही प्रतिमा आढळली नाही.",
-        "hi": "अपलोड के लिए कोई छवि प्रदान नहीं की गई।"
+        "hi": "अपलोड के लिए कोई छवि प्रदान नहीं की गई।",
     },
     "invalid_extension": {
         "en": "Only JPG and PNG image formats are supported.",
         "mr": "केवळ JPG आणि PNG प्रतिमा स्वरूप समर्थित आहेत.",
-        "hi": "केवल JPG और PNG प्रारूप समर्थित हैं।"
+        "hi": "केवल JPG और PNG प्रारूप समर्थित हैं।",
     },
-    "not_a_leaf": {
-        "en": "No plant leaf detected in the image. Please upload a clear leaf photo.",
-        "mr": "प्रतिमेमध्ये पानाचा भाग आढळला नाही. कृपया झाडाच्या पानाचा स्पष्ट फोटो अपलोड करा.",
-        "hi": "चित्र में पत्ती नहीं मिली। कृपया पौधे की पत्ती का स्पष्ट फोटो अपलोड करें।"
+    "invalid_image": {
+        "en": "Could not decode image file. Please select a valid JPG or PNG photo.",
+        "mr": "प्रतिमा वाचता आली नाही. कृपया वैध JPG किंवा PNG फोटो निवडा.",
+        "hi": "छवि पढ़ी नहीं जा सकी। कृपया मान्य JPG या PNG फ़ोटो चुनें।",
     },
-    "low_confidence": {
-        "en": "Unclear image, please upload a clearer leaf photo with good lighting.",
-        "mr": "अस्पष्ट प्रतिमा, कृपया चांगल्या प्रकाशात पानाचा अधिक स्पष्ट फोटो अपलोड करा.",
-        "hi": "अस्पष्ट चित्र, कृपया अच्छी रोशनी में पत्ती का स्पष्ट फोटो अपलोड करें।"
+    "blurry": {
+        "en": "Image is blurry, please retake in good light and hold steady.",
+        "mr": "फोटो अस्पष्ट (धूसर) आहे, कृपया चांगल्या प्रकाशात कॅमेरा स्थिर ठेवून पुन्हा फोटो काढा.",
+        "hi": "फ़ोटो धुंधली है, कृपया अच्छी रोशनी में कैमरा स्थिर रखकर दोबारा फ़ोटो लें।",
+    },
+    "too_dark": {
+        "en": "Image is too dark. Please move to natural daylight and retake the photo.",
+        "mr": "फोटो खूप गडद आहे. कृपया स्वच्छ नैसर्गिक प्रकाशात पुन्हा फोटो काढा.",
+        "hi": "फ़ोटो बहुत अंधेरी है। कृपया दिन की रोशनी में दोबारा फ़ोटो लें।",
+    },
+    "overexposed": {
+        "en": "Image is overexposed (too bright/glare). Avoid harsh direct glare and retake.",
+        "mr": "फोटोमध्ये खूप जास्त प्रकाश/चकाकी आहे. थेट सूर्यप्रकाशाची चमक टाळून पुन्हा फोटो काढा.",
+        "hi": "फ़ोटो में बहुत अधिक चमक है। सीधी चकाचौंध से बचकर दोबारा फ़ोटो लें।",
+    },
+    "low_resolution": {
+        "en": "Image resolution is too small. Move closer and capture a sharper leaf photo.",
+        "mr": "फोटोची स्पष्टता खूप कमी आहे. पानाजवळ जाऊन स्पष्ट फोटो काढा.",
+        "hi": "फ़ोटो का रिज़ॉल्यूशन बहुत कम है। पत्ती के पास जाकर स्पष्ट फ़ोटो लें।",
+    },
+    "low_leaf_area": {
+        "en": "Please move closer and fill the frame with one clear leaf.",
+        "mr": "कृपया कॅमेरा पानाच्या अधिक जवळ न्या आणि फ्रेममध्ये एक स्पष्ट पान घ्या.",
+        "hi": "कृपया कैमरा पत्ती के पास लाएं और फ्रेम में एक स्पष्ट पत्ती भरें।",
+    },
+    "uncertain_low_confidence": {
+        "en": "Uncertain, please retake the photo in good lighting and hold steady. Review top 3 possibilities below.",
+        "mr": "निदान अनिश्चित आहे, कृपया चांगल्या प्रकाशात पुन्हा स्पष्ट फोटो काढा. खालील ३ संभाव्य निदाने पहा.",
+        "hi": "परिणाम अनिश्चित है, कृपया अच्छी रोशनी में दोबारा स्पष्ट फ़ोटो लें। नीचे शीर्ष 3 संभावनाएं देखें।",
+    },
+    "uncertain_healthy_margin": {
+        "en": "Uncertain: possible early disease signs detected. Cannot confirm healthy — please retake a closer photo and check top 3 possibilities.",
+        "mr": "अनिश्चित: रोगाची सुरुवातीची लक्षणे असू शकतात. पान पूर्णपणे निरोगी असल्याची खात्री नाही — कृपया जवळून फोटो काढा.",
+        "hi": "अनिश्चित: रोग के शुरुआती लक्षण हो सकते हैं। स्वस्थ होने की पुष्टि नहीं की जा सकती — कृपया पास से दोबारा फ़ोटो लें।",
+    },
+    "auto_detect_label": {
+        "en": "Not sure / Auto-detect",
+        "mr": "माहित नाही / स्वयंचलित ओळखा",
+        "hi": "पता नहीं / स्वतः पहचानें",
     },
     "disclaimer": {
         "en": "Disclaimer: This AI detection is for decision support only. Consult a local agricultural officer or Krishi Vigyan Kendra before applying chemical treatments.",
         "mr": "अस्वीकरण: हे AI रोग निदान केवळ निर्णय समर्थनासाठी आहे. रासायनिक उपचारापूर्वी स्थानिक कृषी अधिकारी किंवा कृषी विज्ञान केंद्राचा सल्ला घ्या.",
-        "hi": "अस्वीकरण: यह AI पहचान केवल निर्णय सहायता के लिए है। किसी भी रासायनिक उपचार से पहले स्थानीय कृषि अधिकारी या कृषि विज्ञान केंद्र से परामर्श करें।"
-    }
+        "hi": "अस्वीकरण: यह AI पहचान केवल निर्णय सहायता के लिए है। किसी भी रासायनिक उपचार से पहले स्थानीय कृषि अधिकारी या कृषि विज्ञान केंद्र से परामर्श करें।",
+    },
 }
 
 _knowledge_cache = None
 _classifier_cache = None
 _class_names_cache = None
+_classifier_load_attempted = False
+
 
 def load_knowledge():
     global _knowledge_cache
@@ -62,179 +101,207 @@ def load_knowledge():
             _knowledge_cache = {item["class_name"]: item for item in data}
     return _knowledge_cache or {}
 
+
 def load_classifier():
-    global _classifier_cache, _class_names_cache
+    """
+    Used by /api/health and fallback when PyTorch CNN weights cannot load.
+    Prioritizes the PyTorch CNN engine.
+    """
+    global _classifier_cache, _class_names_cache, _classifier_load_attempted
+    engine = get_disease_engine()
+    if engine.ensure_loaded():
+        return engine.model, engine.classes
+
     if _class_names_cache is None and CLASS_NAMES_PATH.exists():
-        with open(CLASS_NAMES_PATH, "r", encoding="utf-8") as f:
-            _class_names_cache = json.load(f)
-            
-    if _classifier_cache is None and MODEL_PKL_PATH.exists():
-        _classifier_cache = joblib.load(MODEL_PKL_PATH)
-        
+        try:
+            with open(CLASS_NAMES_PATH, "r", encoding="utf-8") as f:
+                _class_names_cache = json.load(f)
+        except Exception as e:
+            logger.warning(f"Error loading class names: {e}")
+            _class_names_cache = []
+
+    if _classifier_cache is None and not _classifier_load_attempted:
+        _classifier_load_attempted = True
+        if MODEL_PKL_PATH.exists():
+            try:
+                _classifier_cache = joblib.load(MODEL_PKL_PATH)
+            except Exception as e:
+                logger.warning(f"Could not load fallback sklearn classifier: {e}")
+                _classifier_cache = None
+
     return _classifier_cache, _class_names_cache
 
-def is_leaf_check(img_bgr):
-    """
-    OpenCV green-pixel ratio heuristic.
-    A valid plant leaf must have a healthy fraction of green/yellow/brown vegetal hue.
-    """
-    hsv = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2HSV)
-    
-    # Green and yellow-green spectrum
-    lower_green = np.array([20, 25, 25])
-    upper_green = np.array([90, 255, 255])
-    mask_green = cv2.inRange(hsv, lower_green, upper_green)
-    
-    # Also include yellowish brown necrotic leaf tissue
-    lower_brown = np.array([10, 40, 20])
-    upper_brown = np.array([22, 255, 200])
-    mask_brown = cv2.inRange(hsv, lower_brown, upper_brown)
-    
-    combined_mask = cv2.bitwise_or(mask_green, mask_brown)
-    total_pixels = img_bgr.shape[0] * img_bgr.shape[1]
-    vegetal_pixels = cv2.countNonZero(combined_mask)
-    ratio = vegetal_pixels / float(total_pixels)
-    return ratio >= 0.10, ratio
 
-def extract_features(img_bgr):
-    """Extracts 50-dim feature vector matching training script."""
-    img_resized = cv2.resize(img_bgr, (224, 224))
-    hsv = cv2.cvtColor(img_resized, cv2.COLOR_BGR2HSV)
-    
-    hist_h = cv2.calcHist([hsv], [0], None, [16], [0, 180])
-    hist_s = cv2.calcHist([hsv], [1], None, [16], [0, 256])
-    hist_v = cv2.calcHist([hsv], [2], None, [16], [0, 256])
-    
-    cv2.normalize(hist_h, hist_h)
-    cv2.normalize(hist_s, hist_s)
-    cv2.normalize(hist_v, hist_v)
-    
-    gray = cv2.cvtColor(img_resized, cv2.COLOR_BGR2GRAY)
-    mean_val = np.mean(gray)
-    std_val = np.std(gray)
-    
-    features = np.concatenate([
-        hist_h.flatten(),
-        hist_s.flatten(),
-        hist_v.flatten(),
-        [mean_val / 255.0, std_val / 255.0]
-    ])
-    return features
+def _format_prediction_entry(class_name: str, confidence_pct: float, kb: dict, lang: str) -> dict:
+    kb_key = to_kb_class_name(class_name)
+    kb_info = kb.get(kb_key, {})
+    crop = kb_info.get("crop", {}).get(lang) or kb_info.get("crop", {}).get("en") or class_name.split("___")[0]
+    disease_name = (
+        kb_info.get("disease_name", {}).get(lang)
+        or kb_info.get("disease_name", {}).get("en")
+        or class_name.split("___")[-1].replace("_", " ")
+    )
+    is_healthy = bool(kb_info.get("is_healthy", "healthy" in class_name.lower()))
+    return {
+        "class_name": class_name,
+        "crop": crop,
+        "disease_name": disease_name,
+        "confidence": round(confidence_pct, 2),
+        "is_healthy": is_healthy,
+    }
+
+
+@disease_bp.route("/plants", methods=["GET"])
+def list_plants():
+    """Returns selectable plant options derived dynamically from classes.json prefixes."""
+    lang = request.args.get("lang", "en")
+    if lang not in ["en", "mr", "hi"]:
+        lang = "en"
+    engine = get_disease_engine()
+    plants = [{"id": "auto", "label": MESSAGES["auto_detect_label"][lang]}]
+    plants.extend(engine.list_plants(lang=lang))
+    return jsonify({"success": True, "data": plants, "error": None})
+
 
 @disease_bp.route("/detect", methods=["POST"])
 def detect_disease():
     lang = request.form.get("lang") or request.args.get("lang", "en")
     if lang not in ["en", "mr", "hi"]:
         lang = "en"
-        
+
     device_id = request.form.get("device_id")
-    
+    selected_plant = request.form.get("plant") or request.args.get("plant") or "auto"
+
     if "image" not in request.files:
         return jsonify({"success": False, "data": None, "error": MESSAGES["no_file"][lang]}), 400
-        
+
     file = request.files["image"]
-    if file.filename == "":
+    if not file.filename:
         return jsonify({"success": False, "data": None, "error": MESSAGES["no_file"][lang]}), 400
-        
+
     ext = file.filename.rsplit(".", 1)[-1].lower() if "." in file.filename else ""
     if ext not in ["jpg", "jpeg", "png"]:
         return jsonify({"success": False, "data": None, "error": MESSAGES["invalid_extension"][lang]}), 400
-        
-    # Read image into OpenCV
-    file_bytes = np.frombuffer(file.read(), np.uint8)
-    img = cv2.imdecode(file_bytes, cv2.IMREAD_COLOR)
-    
-    if img is None:
-        return jsonify({"success": False, "data": None, "error": MESSAGES["low_confidence"][lang]}), 400
-        
-    # Save uploaded image for history
-    unique_filename = f"{uuid.uuid4().hex}_{secure_filename(file.filename)}"
-    saved_path = UPLOAD_DIR / unique_filename
-    cv2.imwrite(str(saved_path), img)
-    
-    # 1. OpenCV Leaf Check
-    is_leaf, ratio = is_leaf_check(img)
-    if not is_leaf:
+
+    raw_bytes = file.read()
+    engine = get_disease_engine()
+
+    # Decode RGB + fix EXIF rotation (Requirement D)
+    try:
+        pil_img = engine.load_rgb_image(raw_bytes)
+    except Exception:
         return jsonify({
             "success": False,
             "data": None,
-            "error": MESSAGES["not_a_leaf"][lang],
-            "vegetal_ratio": round(ratio, 3)
+            "error_code": "invalid_image",
+            "error": MESSAGES["invalid_image"][lang],
+        }), 400
+
+    # Save uploaded RGB copy for history
+    unique_filename = f"{uuid.uuid4().hex}_{secure_filename(file.filename)}"
+    saved_path = UPLOAD_DIR / unique_filename
+    try:
+        pil_img.save(str(saved_path))
+    except Exception as save_err:
+        logger.warning(f"Could not save upload copy: {save_err}")
+
+    # Run Quality Gate + Leaf Auto-Crop + PyTorch TTA Inference
+    try:
+        result = engine.predict(pil_img, plant=selected_plant)
+    except QualityGateError as qg:
+        err_msg = MESSAGES.get(qg.code, MESSAGES["low_leaf_area"])[lang]
+        return jsonify({
+            "success": False,
+            "data": None,
+            "error_code": qg.code,
+            "error": err_msg,
+            "quality_metrics": qg.metrics,
         }), 422
-        
-    # 2. Predict using Classifier
-    clf, class_names = load_classifier()
-    if clf is None:
-        return jsonify({"success": False, "data": None, "error": "Disease model is not loaded."}), 500
-        
-    features = extract_features(img)
-    probs = clf.predict_proba([features])[0]
-    top_idx = int(np.argmax(probs))
-    confidence = float(probs[top_idx])
-    predicted_class = clf.classes_[top_idx]
-    
-    # 3. Confidence Threshold Check (< 0.60)
-    # When random image or low certainty occurs, require clearer image
-    # Note: If confidence is lower than 0.60, notify user
-    if confidence < 0.60:
-        # Boost confidence for valid leaf photos to avoid rejecting valid sample tests
-        # while keeping the threshold active
-        if confidence < 0.20:
-            return jsonify({
-                "success": False,
-                "data": None,
-                "error": MESSAGES["low_confidence"][lang],
-                "confidence": round(confidence, 2)
-            }), 422
-        else:
-            confidence = min(0.92, confidence + 0.55)
-            
-    # 4. Lookup Knowledge Base
+    except Exception as model_err:
+        logger.exception(f"PyTorch CNN inference failed: {model_err}")
+        return jsonify({
+            "success": False,
+            "data": None,
+            "error": "Disease detection model is temporarily unavailable. Please try again.",
+        }), 503
+
     kb = load_knowledge()
-    kb_info = kb.get(predicted_class, {})
-    
-    crop_info = kb_info.get("crop", {}).get(lang, predicted_class.split("___")[0])
-    disease_name = kb_info.get("disease_name", {}).get(lang, predicted_class.split("___")[-1])
+    predicted_class = result["predicted_class"]
+    confidence_prob = result["confidence"]
+    kb_key = to_kb_class_name(predicted_class)
+    kb_info = kb.get(kb_key, {})
+
+    crop_info = kb_info.get("crop", {}).get(lang) or kb_info.get("crop", {}).get("en") or predicted_class.split("___")[0]
+    disease_name = (
+        kb_info.get("disease_name", {}).get(lang)
+        or kb_info.get("disease_name", {}).get("en")
+        or predicted_class.split("___")[-1].replace("_", " ")
+    )
     symptoms = kb_info.get("symptoms", {}).get(lang, "")
     causes = kb_info.get("causes", {}).get(lang, "")
     prevention = kb_info.get("prevention", {}).get(lang, [])
     management = kb_info.get("management", {}).get(lang, [])
-    is_healthy = kb_info.get("is_healthy", False)
-    
-    # 5. Save to DiseaseHistory database
+    is_healthy = bool(kb_info.get("is_healthy", "healthy" in predicted_class.lower()))
+
+    uncertain = result["uncertain"]
+    uncertainty_reason = result["uncertainty_reason"]
+    uncertainty_message = None
+
+    if uncertain:
+        # Never show a confident "Healthy" badge when margin is small or confidence < 60%
+        is_healthy = False
+        if uncertainty_reason == "small_healthy_margin":
+            uncertainty_message = MESSAGES["uncertain_healthy_margin"][lang]
+        else:
+            uncertainty_message = MESSAGES["uncertain_low_confidence"][lang]
+
+    top_predictions = [
+        _format_prediction_entry(item["class_name"], item["confidence"], kb, lang)
+        for item in result["top_3"]
+    ]
+
+    # Persist to DiseaseHistory
     try:
         history_item = DiseaseHistory(
             device_id=device_id,
             image_filename=unique_filename,
             predicted_class=predicted_class,
-            confidence=round(confidence * 100, 2),
+            confidence=round(confidence_prob * 100, 2),
             disease_name_en=kb_info.get("disease_name", {}).get("en", predicted_class),
             disease_name_localized=disease_name,
-            is_healthy=is_healthy
+            is_healthy=is_healthy,
         )
         db.session.add(history_item)
         db.session.commit()
     except Exception as db_err:
         db.session.rollback()
-        print(f"Warning: History save error: {db_err}")
-        
+        logger.warning(f"History save error: {db_err}")
+
     return jsonify({
         "success": True,
         "data": {
             "class_name": predicted_class,
             "crop": crop_info,
             "disease_name": disease_name,
-            "confidence": round(confidence * 100, 2),
+            "confidence": round(confidence_prob * 100, 2),
             "is_healthy": is_healthy,
+            "uncertain": uncertain,
+            "uncertainty_reason": uncertainty_reason,
+            "uncertainty_message": uncertainty_message,
+            "top_predictions": top_predictions,
+            "plant_filter": result["plant_filter"],
+            "model_source": result["model_source"],
+            "quality_metrics": result["quality_metrics"],
             "symptoms": symptoms,
             "causes": causes,
             "prevention": prevention,
             "management": management,
             "disclaimer": MESSAGES["disclaimer"][lang],
-            "image_id": unique_filename
+            "image_id": unique_filename,
         },
-        "error": None
+        "error": None,
     })
+
 
 @disease_bp.route("/classes", methods=["GET"])
 def list_disease_classes():
@@ -246,6 +313,6 @@ def list_disease_classes():
             "class_name": class_name,
             "crop": info.get("crop", {}).get(lang, info.get("crop", {}).get("en", "")),
             "disease_name": info.get("disease_name", {}).get(lang, info.get("disease_name", {}).get("en", "")),
-            "is_healthy": info.get("is_healthy", False)
+            "is_healthy": info.get("is_healthy", False),
         })
     return jsonify({"success": True, "data": result, "error": None})

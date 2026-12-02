@@ -20,6 +20,7 @@ class AuthProvider extends ChangeNotifier {
   UserModel? _currentUser;
   AuthStatus _status = AuthStatus.initial;
   String? _errorMessage;
+  bool _isManualAuthFlow = false;
 
   UserModel? get currentUser => _currentUser;
   AuthStatus get status => _status;
@@ -35,7 +36,13 @@ class AuthProvider extends ChangeNotifier {
   }
 
   void _initAuthStateListener() {
+    if (!_authService.firebase.isAvailable) {
+      _status = AuthStatus.unauthenticated;
+      return;
+    }
     _authSubscription = _authService.firebase.authStateChanges.listen((User? user) async {
+      // Ignore intermediate authStateChanges emitted while explicit login/register/logout runs
+      if (_isManualAuthFlow) return;
       if (user == null) {
         _currentUser = null;
         _status = AuthStatus.unauthenticated;
@@ -48,6 +55,12 @@ class AuthProvider extends ChangeNotifier {
 
   /// Verifies current user profile from backend
   Future<void> checkCurrentUser() async {
+    if (!_authService.firebase.isAvailable) {
+      _currentUser = null;
+      _status = AuthStatus.unauthenticated;
+      notifyListeners();
+      return;
+    }
     try {
       final profile = await _authService.getCurrentUser();
       if (profile == null) {
@@ -56,9 +69,13 @@ class AuthProvider extends ChangeNotifier {
       } else if (profile.isDisabled) {
         _currentUser = profile;
         _status = AuthStatus.accountDisabled;
-      } else {
+      } else if (profile.isFarmer || profile.isAdmin) {
         _currentUser = profile;
         _status = AuthStatus.authenticated;
+      } else {
+        // Missing or invalid role -> deny access
+        _currentUser = null;
+        _status = AuthStatus.unauthenticated;
       }
     } catch (e) {
       debugPrint('[AuthProvider] checkCurrentUser error: $e');
@@ -70,6 +87,7 @@ class AuthProvider extends ChangeNotifier {
 
   /// Farmer Sign In
   Future<bool> loginFarmer({required String email, required String password}) async {
+    _isManualAuthFlow = true;
     _status = AuthStatus.authenticating;
     _errorMessage = null;
     notifyListeners();
@@ -89,6 +107,8 @@ class AuthProvider extends ChangeNotifier {
       }
       notifyListeners();
       return false;
+    } finally {
+      _isManualAuthFlow = false;
     }
   }
 
@@ -102,6 +122,7 @@ class AuthProvider extends ChangeNotifier {
     String? district,
     String? state,
   }) async {
+    _isManualAuthFlow = true;
     _status = AuthStatus.authenticating;
     _errorMessage = null;
     notifyListeners();
@@ -125,11 +146,14 @@ class AuthProvider extends ChangeNotifier {
       _status = AuthStatus.error;
       notifyListeners();
       return false;
+    } finally {
+      _isManualAuthFlow = false;
     }
   }
 
   /// Administrator Sign In
   Future<bool> loginAdmin({required String email, required String password}) async {
+    _isManualAuthFlow = true;
     _status = AuthStatus.authenticating;
     _errorMessage = null;
     notifyListeners();
@@ -142,9 +166,15 @@ class AuthProvider extends ChangeNotifier {
       return true;
     } catch (e) {
       _errorMessage = e.toString();
-      _status = AuthStatus.error;
+      if (_errorMessage?.contains('deactivated') == true || _errorMessage?.contains('disabled') == true) {
+        _status = AuthStatus.accountDisabled;
+      } else {
+        _status = AuthStatus.error;
+      }
       notifyListeners();
       return false;
+    } finally {
+      _isManualAuthFlow = false;
     }
   }
 
@@ -155,13 +185,18 @@ class AuthProvider extends ChangeNotifier {
 
   /// Logout
   Future<void> logout() async {
+    _isManualAuthFlow = true;
     _status = AuthStatus.authenticating;
     notifyListeners();
-    await _authService.logout();
-    _currentUser = null;
-    _status = AuthStatus.unauthenticated;
-    _errorMessage = null;
-    notifyListeners();
+    try {
+      await _authService.logout();
+      _currentUser = null;
+      _status = AuthStatus.unauthenticated;
+      _errorMessage = null;
+      notifyListeners();
+    } finally {
+      _isManualAuthFlow = false;
+    }
   }
 
   void clearError() {

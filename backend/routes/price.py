@@ -40,12 +40,20 @@ DISCLAIMER = {
 
 _model = None
 _metadata = None
+_price_load_attempted = False
 
 def get_price_resources():
-    global _model, _metadata
-    if _model is None and MODEL_PATH.exists() and METADATA_PATH.exists():
-        _model = joblib.load(MODEL_PATH)
-        _metadata = joblib.load(METADATA_PATH)
+    global _model, _metadata, _price_load_attempted
+    if _model is None and not _price_load_attempted:
+        _price_load_attempted = True
+        if MODEL_PATH.exists() and METADATA_PATH.exists():
+            try:
+                _model = joblib.load(MODEL_PATH)
+                _metadata = joblib.load(METADATA_PATH)
+            except Exception as e:
+                print(f"Warning: Could not load price ML model ({e}). Using statistical projection fallback.")
+                _model = None
+                _metadata = None
     return _model, _metadata
 
 @price_bp.route("/commodities", methods=["GET"])

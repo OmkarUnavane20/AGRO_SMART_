@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../core/theme.dart';
-import '../../l10n/app_localizations.dart';
-import '../../models/user_model.dart';
-import '../../navigation/auth_router.dart';
-import '../../providers/auth_provider.dart';
-import '../../services/auth_service.dart';
+import '../core/theme.dart';
+import '../l10n/app_localizations.dart';
+import '../models/user_model.dart';
+import '../providers/auth_provider.dart';
+import '../services/auth_service.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -26,11 +25,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = AppTheme.colors(context);
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.profileTitle),
-        backgroundColor: const Color(0xFF1B5E20),
-        foregroundColor: Colors.white,
       ),
       body: SafeArea(
         child: Column(
@@ -40,7 +38,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 future: _userFuture,
                 builder: (context, snapshot) {
                   if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(child: CircularProgressIndicator(color: AppTheme.primaryGreen));
+                    return Center(child: CircularProgressIndicator(color: colors.primary));
                   }
                   final user = snapshot.data;
                   if (snapshot.hasError || user == null) {
@@ -65,35 +63,39 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     children: [
                                       CircleAvatar(
                                         radius: 42,
-                                        backgroundColor: AppTheme.primaryGreen.withValues(alpha: 0.12),
-                                        child: const Icon(Icons.person, size: 48, color: AppTheme.primaryGreen),
+                                        backgroundColor: colors.primary.withValues(alpha: 0.14),
+                                        child: Icon(Icons.person, size: 48, color: colors.primary),
                                       ),
                                       const SizedBox(height: 14),
                                       Text(
                                         user.name,
                                         textAlign: TextAlign.center,
-                                        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                                        style: TextStyle(
+                                          fontSize: 22,
+                                          fontWeight: FontWeight.bold,
+                                          color: colors.primaryText,
+                                        ),
                                       ),
                                       const SizedBox(height: 4),
                                       Text(
                                         user.email,
                                         textAlign: TextAlign.center,
-                                        style: TextStyle(color: Colors.grey.shade700, fontSize: 14),
+                                        style: TextStyle(color: colors.secondaryText, fontSize: 14),
                                       ),
                                       const SizedBox(height: 10),
                                       Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFFE8F5E9),
+                                          color: colors.softGreen,
                                           borderRadius: BorderRadius.circular(20),
-                                          border: Border.all(color: const Color(0xFF2E7D32)),
+                                          border: Border.all(color: colors.primary.withValues(alpha: 0.6)),
                                         ),
                                         child: Text(
                                           user.role.toUpperCase(),
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 11,
                                             fontWeight: FontWeight.bold,
-                                            color: Color(0xFF1B5E20),
+                                            color: colors.primary,
                                             letterSpacing: 0.5,
                                           ),
                                         ),
@@ -194,44 +196,54 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final auth = Provider.of<AuthProvider>(context, listen: false);
     await auth.logout();
     if (!mounted) return;
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const AuthRouter()),
-      (route) => false,
+    Navigator.of(context).popUntil((route) => route.isFirst);
+  }
+
+  Widget _detail(IconData icon, String label, String value) {
+    final colors = AppTheme.colors(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: colors.primary, size: 22),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: TextStyle(fontSize: 12, color: colors.secondaryText)),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: colors.primaryText,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
-  Widget _detail(IconData icon, String label, String value) => Padding(
-        padding: const EdgeInsets.only(top: 14),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _message(IconData icon, String message) {
+    final colors = AppTheme.colors(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, color: AppTheme.primaryGreen, size: 22),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label, style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
-                  const SizedBox(height: 2),
-                  Text(value, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-                ],
-              ),
-            ),
+            Icon(icon, size: 52, color: colors.primary),
+            const SizedBox(height: 12),
+            Text(message, textAlign: TextAlign.center, style: TextStyle(color: colors.primaryText)),
           ],
         ),
-      );
-
-  Widget _message(IconData icon, String message) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 52, color: AppTheme.primaryGreen),
-              const SizedBox(height: 12),
-              Text(message, textAlign: TextAlign.center),
-            ],
-          ),
-        ),
-      );
+      ),
+    );
+  }
 }

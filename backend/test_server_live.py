@@ -13,6 +13,7 @@ import json
 
 def run_live_sanity_checks():
     client = app.test_client()
+    client.environ_base["HTTP_AUTHORIZATION"] = "Bearer mock_token_live_test"
     print("=" * 60)
     print("SMART AGRICULTURE ASSISTANT - BACKEND ENDPOINTS VERIFICATION")
     print("=" * 60)

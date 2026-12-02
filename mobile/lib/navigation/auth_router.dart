@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../core/theme.dart';
 import '../providers/auth_provider.dart';
 import '../screens/auth/welcome_screen.dart';
 import '../screens/auth/account_disabled_screen.dart';
@@ -17,9 +16,9 @@ class AuthRouter extends StatelessWidget {
     switch (auth.status) {
       case AuthStatus.initial:
       case AuthStatus.authenticating:
-        return const Scaffold(
-          backgroundColor: AppTheme.primaryGreen,
-          body: Center(
+        return Scaffold(
+          backgroundColor: Theme.of(context).appBarTheme.backgroundColor,
+          body: const Center(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -58,7 +57,6 @@ class AuthRouter extends StatelessWidget {
 
       case AuthStatus.unauthenticated:
       case AuthStatus.error:
-      default:
         return const WelcomeScreen();
     }
   }

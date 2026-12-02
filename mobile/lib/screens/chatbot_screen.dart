@@ -137,6 +137,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
     final lang = Provider.of<LocaleProvider>(context).languageCode;
     final suggestions = _quickQuestions[lang] ?? _quickQuestions['en']!;
 
+    final colors = AppTheme.colors(context);
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.chatTitle),
@@ -146,7 +147,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
           // Quick Questions Chips
           Container(
             height: 48,
-            color: Colors.grey.shade100,
+            color: colors.secondarySurface,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -155,11 +156,11 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                 return Padding(
                   padding: const EdgeInsets.only(right: 8.0),
                   child: ActionChip(
-                    backgroundColor: Colors.white,
-                    side: const BorderSide(color: AppTheme.primaryGreen),
+                    backgroundColor: colors.surface,
+                    side: BorderSide(color: colors.primary),
                     label: Text(
                       suggestions[i],
-                      style: const TextStyle(fontSize: 12, color: AppTheme.primaryGreen, fontWeight: FontWeight.w600),
+                      style: TextStyle(fontSize: 12, color: colors.primary, fontWeight: FontWeight.w600),
                     ),
                     onPressed: () => _sendMessage(suggestions[i]),
                   ),
@@ -186,15 +187,15 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 6.0),
               child: Row(
                 children: [
-                  const SizedBox(
+                  SizedBox(
                     width: 16,
                     height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.primaryGreen),
+                    child: CircularProgressIndicator(strokeWidth: 2, color: colors.primary),
                   ),
                   const SizedBox(width: 8),
                   Text(
                     l10n.typingIndicator,
-                    style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: Colors.grey.shade600),
+                    style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: colors.secondaryText),
                   ),
                 ],
               ),
@@ -203,15 +204,15 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
           // Disclaimer strip
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-            color: Colors.amber.shade50,
+            color: colors.warningBg,
             child: Row(
               children: [
-                Icon(Icons.info_outline, size: 14, color: Colors.amber.shade900),
+                Icon(Icons.info_outline, size: 14, color: colors.warningText),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
                     l10n.chatDisclaimer,
-                    style: TextStyle(fontSize: 11, color: Colors.amber.shade900),
+                    style: TextStyle(fontSize: 11, color: colors.warningText),
                   ),
                 ),
               ],
@@ -222,7 +223,8 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: colors.surface,
+              border: Border(top: BorderSide(color: colors.border)),
               boxShadow: [
                 BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 4, offset: const Offset(0, -2)),
               ],
@@ -233,12 +235,13 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                   Expanded(
                     child: TextField(
                       controller: _textController,
+                      style: TextStyle(color: colors.primaryText),
                       decoration: InputDecoration(
                         hintText: l10n.chatPlaceholder,
-                        hintStyle: TextStyle(fontSize: 14, color: Colors.grey.shade500),
+                        hintStyle: TextStyle(fontSize: 14, color: colors.secondaryText),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                         filled: true,
-                        fillColor: Colors.grey.shade100,
+                        fillColor: colors.secondarySurface,
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
                       ),
                       textInputAction: TextInputAction.send,
@@ -264,6 +267,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
   }
 
   Widget _buildMessageBubble(ChatMessage msg) {
+    final colors = AppTheme.colors(context);
     return Align(
       alignment: msg.isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
@@ -271,14 +275,14 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.82),
         decoration: BoxDecoration(
-          color: msg.isUser ? AppTheme.primaryGreen : Colors.white,
+          color: msg.isUser ? AppTheme.primaryGreen : colors.surface,
           borderRadius: BorderRadius.only(
             topLeft: const Radius.circular(16),
             topRight: const Radius.circular(16),
             bottomLeft: Radius.circular(msg.isUser ? 16 : 4),
             bottomRight: Radius.circular(msg.isUser ? 4 : 16),
           ),
-          border: msg.isUser ? null : Border.all(color: Colors.grey.shade300),
+          border: msg.isUser ? null : Border.all(color: colors.border),
           boxShadow: [
             BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 4, offset: const Offset(0, 2)),
           ],
@@ -288,7 +292,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
           style: TextStyle(
             fontSize: 14.5,
             height: 1.35,
-            color: msg.isUser ? Colors.white : Colors.black87,
+            color: msg.isUser ? Colors.white : colors.primaryText,
           ),
         ),
       ),

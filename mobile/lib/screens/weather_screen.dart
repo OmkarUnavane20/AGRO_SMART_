@@ -137,15 +137,29 @@ class WeatherScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: rainExpected ? Colors.blue.shade50 : Colors.green.shade50,
+                color: rainExpected
+                    ? (AppTheme.isDark(context)
+                        ? const Color(0xFF1A2E3B)
+                        : Colors.blue.shade50)
+                    : AppTheme.colors(context).softGreen,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: rainExpected ? Colors.blue.shade300 : Colors.green.shade300),
+                border: Border.all(
+                  color: rainExpected
+                      ? (AppTheme.isDark(context)
+                          ? const Color(0xFF39617D)
+                          : Colors.blue.shade300)
+                      : AppTheme.colors(context).primary.withValues(alpha: 0.45),
+                ),
               ),
               child: Row(
                 children: [
                   Icon(
                     rainExpected ? Icons.thunderstorm : Icons.check_circle_outline,
-                    color: rainExpected ? Colors.blue.shade800 : AppTheme.primaryGreen,
+                    color: rainExpected
+                        ? (AppTheme.isDark(context)
+                            ? const Color(0xFF64B5F6)
+                            : Colors.blue.shade800)
+                        : AppTheme.colors(context).primary,
                     size: 28,
                   ),
                   const SizedBox(width: 12),
@@ -158,12 +172,19 @@ class WeatherScreen extends StatelessWidget {
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 14,
-                            color: rainExpected ? Colors.blue.shade900 : Colors.green.shade900,
+                            color: rainExpected
+                                ? (AppTheme.isDark(context)
+                                    ? const Color(0xFF90CAF9)
+                                    : Colors.blue.shade900)
+                                : AppTheme.colors(context).primaryText,
                           ),
                         ),
                         Text(
                           "Rain probability: $rainProb% • ~$rainAmount mm",
-                          style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppTheme.colors(context).secondaryText,
+                          ),
                         ),
                       ],
                     ),
@@ -177,12 +198,16 @@ class WeatherScreen extends StatelessWidget {
             // 5-Day Forecast Header
             Text(
               l10n.fiveDayForecast,
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.black87),
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.colors(context).primaryText,
+              ),
             ),
             const SizedBox(height: 8),
 
             // Forecast List
-            ...forecast.map((f) => _buildForecastRow(f)),
+            ...forecast.map((f) => _buildForecastRow(context, f)),
 
             const SizedBox(height: 24),
           ],
@@ -212,7 +237,8 @@ class WeatherScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildForecastRow(dynamic f) {
+  Widget _buildForecastRow(BuildContext context, dynamic f) {
+    final colors = AppTheme.colors(context);
     final day = f['day_name'] ?? '';
     final date = f['date'] ?? '';
     final condition = f['condition'] ?? 'Clear';
@@ -225,20 +251,40 @@ class WeatherScreen extends StatelessWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: ListTile(
         leading: CircleAvatar(
-          backgroundColor: AppTheme.primaryGreen.withValues(alpha: 0.12),
-          child: const Icon(Icons.wb_sunny_outlined, color: AppTheme.primaryGreen, size: 22),
+          backgroundColor: colors.primary.withValues(alpha: 0.14),
+          child: Icon(Icons.wb_sunny_outlined, color: colors.primary, size: 22),
         ),
-        title: Text("$day ($date)", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-        subtitle: Text(condition, style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
+        title: Text(
+          "$day ($date)",
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 14,
+            color: colors.primaryText,
+          ),
+        ),
+        subtitle: Text(condition, style: TextStyle(color: colors.secondaryText, fontSize: 12)),
         trailing: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            Text("$maxT° / $minT°", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+            Text(
+              "$maxT° / $minT°",
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+                color: colors.primaryText,
+              ),
+            ),
             if (rain > 0)
-              Text("🌧️ ${rain}mm", style: const TextStyle(color: Colors.blue, fontSize: 11))
+              Text(
+                "🌧️ ${rain}mm",
+                style: TextStyle(
+                  color: AppTheme.isDark(context) ? const Color(0xFF64B5F6) : Colors.blue,
+                  fontSize: 11,
+                ),
+              )
             else
-              const Text("☀️ No Rain", style: TextStyle(color: Colors.grey, fontSize: 11)),
+              Text("☀️ No Rain", style: TextStyle(color: colors.secondaryText, fontSize: 11)),
           ],
         ),
       ),

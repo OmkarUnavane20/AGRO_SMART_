@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "541225376323",
+    "project_id": "agrosmart-1d7b1",
+    "storage_bucket": "agrosmart-1d7b1.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:541225376323:android:11329fd3052be81e5912f6",
+        "android_client_info": {
+          "package_name": "com.smartagri.mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD83E9AyfDDorshq_fi18tjiw88m7WyVrs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

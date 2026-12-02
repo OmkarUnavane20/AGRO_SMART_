@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../core/constants.dart';
 import '../../core/theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/locale_provider.dart';
+import '../settings_screen.dart';
 import 'admin_login_screen.dart';
 import 'farmer_login_screen.dart';
 import 'farmer_register_screen.dart';
@@ -76,22 +76,32 @@ class WelcomeScreen extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final isMr = Localizations.localeOf(context).languageCode == 'mr';
     final isHi = Localizations.localeOf(context).languageCode == 'hi';
+    final colors = AppTheme.colors(context);
 
     return Scaffold(
-      backgroundColor: Colors.white,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         actions: [
           TextButton.icon(
             onPressed: () => _showLanguageSheet(context),
-            icon: const Icon(Icons.language, color: AppTheme.primaryGreen, size: 20),
+            icon: Icon(Icons.language, color: colors.primary, size: 20),
             label: Text(
               isMr ? 'मराठी' : (isHi ? 'हिन्दी' : 'English'),
-              style: const TextStyle(color: AppTheme.primaryGreen, fontWeight: FontWeight.bold),
+              style: TextStyle(color: colors.primary, fontWeight: FontWeight.bold),
             ),
           ),
-          const SizedBox(width: 8),
+          IconButton(
+            icon: Icon(Icons.settings_outlined, color: colors.primary),
+            tooltip: l10n?.settings ?? 'Settings',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const SettingsScreen()),
+              );
+            },
+          ),
+          const SizedBox(width: 4),
         ],
       ),
       body: SafeArea(
@@ -107,24 +117,24 @@ class WelcomeScreen extends StatelessWidget {
                   width: 90,
                   height: 90,
                   decoration: BoxDecoration(
-                    color: AppTheme.primaryGreen.withValues(alpha: 0.12),
+                    color: colors.primary.withValues(alpha: 0.14),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.eco_rounded,
                     size: 54,
-                    color: AppTheme.primaryGreen,
+                    color: colors.primary,
                   ),
                 ),
               ),
               const SizedBox(height: 16),
-              const Text(
+              Text(
                 'AgroSmart',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 32,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF1B5E20),
+                  color: colors.primaryText,
                   letterSpacing: 0.5,
                 ),
               ),
@@ -135,7 +145,7 @@ class WelcomeScreen extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
-                  color: Colors.grey.shade700,
+                  color: colors.secondaryText,
                   height: 1.3,
                 ),
               ),
@@ -151,7 +161,7 @@ class WelcomeScreen extends StatelessWidget {
                         ? 'फसल सिफारिश, रोग पहचान, मंडी भाव और सिंचाई सलाह'
                         : 'Crop advisory, disease diagnostics, market prices & irrigation'),
                 icon: Icons.agriculture_rounded,
-                primaryColor: AppTheme.primaryGreen,
+                primaryColor: colors.primary,
                 onLoginTap: () {
                   Navigator.push(
                     context,
@@ -189,7 +199,7 @@ class WelcomeScreen extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 11,
-                  color: Colors.grey.shade500,
+                  color: colors.secondaryText,
                 ),
               ),
               const SizedBox(height: 12),
@@ -224,12 +234,13 @@ class _PortalCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.colors(context);
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: colors.surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: primaryColor.withValues(alpha: 0.25), width: 1.5),
+        border: Border.all(color: colors.border, width: 1.5),
         boxShadow: [
           BoxShadow(
             color: primaryColor.withValues(alpha: 0.08),
@@ -246,7 +257,7 @@ class _PortalCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: primaryColor.withValues(alpha: 0.12),
+                  color: primaryColor.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Icon(icon, color: primaryColor, size: 28),
@@ -261,13 +272,13 @@ class _PortalCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.bold,
-                        color: Colors.grey.shade900,
+                        color: colors.primaryText,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       subtitle,
-                      style: TextStyle(fontSize: 12, color: Colors.grey.shade600, height: 1.25),
+                      style: TextStyle(fontSize: 12, color: colors.secondaryText, height: 1.25),
                     ),
                   ],
                 ),
@@ -278,8 +289,6 @@ class _PortalCard extends StatelessWidget {
           ElevatedButton(
             onPressed: onLoginTap,
             style: ElevatedButton.styleFrom(
-              backgroundColor: primaryColor,
-              foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 14),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               elevation: 1,
@@ -293,8 +302,6 @@ class _PortalCard extends StatelessWidget {
           OutlinedButton(
             onPressed: onRegisterTap,
             style: OutlinedButton.styleFrom(
-              foregroundColor: primaryColor,
-              side: BorderSide(color: primaryColor, width: 1.5),
               padding: const EdgeInsets.symmetric(vertical: 13),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
@@ -324,25 +331,26 @@ class _AdminPortalCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.colors(context);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(18),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
         decoration: BoxDecoration(
-          color: const Color(0xFFF1F8E9),
+          color: colors.softGreen,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFF33691E).withValues(alpha: 0.3)),
+          border: Border.all(color: colors.border),
         ),
         child: Row(
           children: [
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(0xFF33691E).withValues(alpha: 0.15),
+                color: colors.primary.withValues(alpha: 0.16),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Icon(Icons.security_rounded, color: Color(0xFF33691E), size: 24),
+              child: Icon(Icons.security_rounded, color: colors.primary, size: 24),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -351,21 +359,21 @@ class _AdminPortalCard extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF1B5E20),
+                      color: colors.primaryText,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    style: TextStyle(fontSize: 11, color: Colors.grey.shade700),
+                    style: TextStyle(fontSize: 11, color: colors.secondaryText),
                   ),
                 ],
               ),
             ),
-            const Icon(Icons.arrow_forward_ios_rounded, size: 16, color: Color(0xFF33691E)),
+            Icon(Icons.arrow_forward_ios_rounded, size: 16, color: colors.primary),
           ],
         ),
       ),

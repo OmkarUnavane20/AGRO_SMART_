@@ -1,87 +1,93 @@
-import sys
 import sqlite3
-from datetime import datetime, timezone
+import sys
 from pathlib import Path
 
-import jwt
 import pytest
-from werkzeug.security import check_password_hash
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.append(str(BASE_DIR))
 
 from app import create_app
 from database import User, db
-
-TEST_SECRET = "test-only-auth-secret"
+from services.firebase_service import _mock_users_store
 
 
 @pytest.fixture
 def auth_app():
+    _mock_users_store.clear()
     app = create_app({
         "TESTING": True,
         "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
-        "AUTH_TOKEN_SECRET": TEST_SECRET,
     })
     yield app
     with app.app_context():
         db.session.remove()
 
 
-def test_register_login_me_and_duplicate_email(auth_app):
+def test_register_profile_and_duplicate_uid(auth_app):
     with auth_app.test_client() as client:
-        registration = client.post("/api/auth/register", json={
-            "full_name": "Test Farmer",
-            "email": "Farmer@example.test",
-            "mobile_number": "+911234567890",
-            "password": "Farm2026Pass",
-        })
+        headers = {"Authorization": "Bearer mock_token_firebase_uid_001"}
+        registration = client.post(
+            "/api/auth/register",
+            json={
+                "name": "Test Farmer",
+                "email": "Farmer@example.test",
+                "mobile": "+911234567890",
+                "village": "Niphad",
+                "district": "Nashik",
+                "state": "Maharashtra",
+                "role": "admin",  # Attempted role escalation must be ignored
+            },
+            headers=headers,
+        )
         assert registration.status_code == 201
-        with auth_app.app_context():
-            account = User.query.filter_by(email="farmer@example.test").first()
-            assert account is not None
-            assert account.password_hash != "Farm2026Pass"
-            assert check_password_hash(account.password_hash, "Farm2026Pass")
-        assert "password_hash" not in registration.get_json()["data"]["user"]
+        user_data = registration.get_json()["data"]["user"]
+        assert user_data["email"] == "farmer@example.test"
+        assert user_data["role"] == "farmer"
+        assert user_data["status"] == "active"
 
-        duplicate = client.post("/api/auth/register", json={
-            "full_name": "Another Name",
-            "email": "farmer@example.test",
-            "password": "Farm2026Pass",
-        })
+        duplicate = client.post(
+            "/api/auth/register",
+            json={
+                "name": "Another Name",
+                "email": "farmer@example.test",
+                "mobile": "9876543210",
+            },
+            headers=headers,
+        )
         assert duplicate.status_code == 409
 
-        bad_login = client.post("/api/auth/login", json={
-            "email": "farmer@example.test",
-            "password": "WrongPass123",
-        })
-        assert bad_login.status_code == 401
-
-        login = client.post("/api/auth/login", json={
-            "email": "farmer@example.test",
-            "password": "Farm2026Pass",
-        })
-        assert login.status_code == 200
-        token = login.get_json()["data"]["token"]
-        profile = client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"})
+        profile = client.get("/api/auth/profile", headers=headers)
         assert profile.status_code == 200
         assert profile.get_json()["data"]["user"]["email"] == "farmer@example.test"
 
 
 def test_auth_validation_and_protected_routes(auth_app):
     with auth_app.test_client() as client:
-        invalid_registration = client.post("/api/auth/register", json={
-            "full_name": "Farmer",
-            "email": "not-an-email",
-            "password": "weak",
+        # Missing bearer token
+        unauth_reg = client.post("/api/auth/register", json={
+            "name": "Farmer",
+            "email": "farmer@example.test",
+            "mobile": "9876543210",
         })
-        assert invalid_registration.status_code == 400
-        assert client.get("/api/crop/crops").status_code == 401
+        assert unauth_reg.status_code == 401
 
-        now = int(datetime.now(timezone.utc).timestamp())
-        expired = jwt.encode({"sub": "missing", "iat": now - 60, "exp": now - 1}, TEST_SECRET, algorithm="HS256")
-        response = client.get("/api/auth/me", headers={"Authorization": f"Bearer {expired}"})
-        assert response.status_code == 401
+        # Invalid payload with valid Firebase token
+        invalid_reg = client.post(
+            "/api/auth/register",
+            json={
+                "name": "F",
+                "email": "not-an-email",
+                "mobile": "123",
+            },
+            headers={"Authorization": "Bearer mock_token_invalid_check"},
+        )
+        assert invalid_reg.status_code == 400
+
+        # Protected ML routes must reject unauthenticated calls
+        assert client.get("/api/crop/crops").status_code == 401
+        assert client.get("/api/auth/profile").status_code == 401
+        assert client.get("/api/auth/profile", headers={"Authorization": "Bearer invalid.jwt.token"}).status_code == 401
 
 
 def test_schema_migration_preserves_existing_users(tmp_path):
@@ -100,7 +106,6 @@ def test_schema_migration_preserves_existing_users(tmp_path):
     app = create_app({
         "TESTING": True,
         "SQLALCHEMY_DATABASE_URI": f"sqlite:///{database_path.as_posix()}",
-        "AUTH_TOKEN_SECRET": TEST_SECRET,
     })
     with app.app_context():
         legacy_user = db.session.get(User, "legacy-device")

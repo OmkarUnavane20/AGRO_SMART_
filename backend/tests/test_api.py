@@ -12,24 +12,25 @@ sys.path.append(str(BASE_DIR))
 
 from app import create_app
 from database import User, db
+from services.firebase_service import _mock_users_store, create_farmer_profile
 
 @pytest.fixture
 def client():
-    secret = "test-only-secret-for-api-suite"
+    _mock_users_store.clear()
     app = create_app({
         "TESTING": True,
         "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
-        "AUTH_TOKEN_SECRET": secret,
     })
     with app.test_client() as client:
         with app.app_context():
             db.create_all()
-            user = User(id="api-test-user", full_name="API Test", email="api-test@example.test", password_hash="test-hash")
-            db.session.add(user)
-            db.session.commit()
-            now = int(datetime.now(timezone.utc).timestamp())
-            token = jwt.encode({"sub": user.id, "iat": now, "exp": now + 3600}, secret, algorithm="HS256")
-        client.environ_base["HTTP_AUTHORIZATION"] = f"Bearer {token}"
+            create_farmer_profile(
+                uid="api-test-user",
+                email="api-test@example.test",
+                name="API Test",
+                mobile="9876543210",
+            )
+        client.environ_base["HTTP_AUTHORIZATION"] = "Bearer mock_token_api-test-user"
         yield client
 
 def test_health_check(client):
@@ -83,40 +84,74 @@ def test_disease_classes(client):
     assert data["success"] is True
     assert len(data["data"]) == 38
 
+def test_disease_plants(client):
+    res = client.get("/api/disease/plants?lang=en")
+    assert res.status_code == 200
+    data = res.get_json()
+    assert data["success"] is True
+    ids = [item["id"] for item in data["data"]]
+    assert ids[0] == "auto"
+    assert "Tomato" in ids
+    assert "Apple" in ids
+
 def test_disease_detection_with_leaf(client):
-    # Create green leaf-like synthetic test image (224x224 green rectangle)
-    img = np.zeros((224, 224, 3), dtype=np.uint8)
-    img[:, :] = [35, 150, 45]  # Green BGR
+    # Create textured green leaf-like image so blur & vegetal checks pass
+    img = np.zeros((256, 256, 3), dtype=np.uint8)
+    img[:, :] = [35, 145, 45]  # Green BGR
+    cv2.line(img, (128, 20), (128, 236), (25, 100, 30), 3)
+    for y in range(50, 210, 30):
+        cv2.line(img, (128, y), (45, y - 20), (28, 110, 35), 2)
+        cv2.line(img, (128, y), (210, y - 20), (28, 110, 35), 2)
     is_success, buffer = cv2.imencode(".jpg", img)
     io_buf = io.BytesIO(buffer)
     
     res = client.post(
         "/api/disease/detect",
-        data={"image": (io_buf, "test_leaf.jpg"), "lang": "en"},
+        data={"image": (io_buf, "test_leaf.jpg"), "lang": "en", "plant": "Tomato"},
         content_type="multipart/form-data"
     )
     assert res.status_code == 200
     data = res.get_json()
     assert data["success"] is True
-    assert "class_name" in data["data"]
+    assert data["data"]["plant_filter"] == "Tomato"
+    assert len(data["data"]["top_predictions"]) == 3
     assert "symptoms" in data["data"]
     assert "disclaimer" in data["data"]
 
-def test_disease_detection_non_leaf(client):
-    # Pure black image (no green pixels)
-    img = np.zeros((224, 224, 3), dtype=np.uint8)
-    is_success, buffer = cv2.imencode(".jpg", img)
-    io_buf = io.BytesIO(buffer)
-    
-    res = client.post(
+def test_disease_detection_quality_gates(client):
+    # 1. Pure black image -> too_dark
+    dark = np.zeros((224, 224, 3), dtype=np.uint8)
+    _, buf_dark = cv2.imencode(".jpg", dark)
+    res_dark = client.post(
         "/api/disease/detect",
-        data={"image": (io_buf, "not_leaf.jpg"), "lang": "en"},
+        data={"image": (io.BytesIO(buf_dark), "dark.jpg"), "lang": "en"},
         content_type="multipart/form-data"
     )
-    assert res.status_code == 422
-    data = res.get_json()
-    assert data["success"] is False
-    assert "No plant leaf detected" in data["error"]
+    assert res_dark.status_code == 422
+    assert res_dark.get_json()["error_code"] == "too_dark"
+
+    # 2. Blurry green image -> blurry
+    blur = np.zeros((256, 256, 3), dtype=np.uint8)
+    blur[:, :] = [40, 140, 50]
+    _, buf_blur = cv2.imencode(".jpg", blur)
+    res_blur = client.post(
+        "/api/disease/detect",
+        data={"image": (io.BytesIO(buf_blur), "blur.jpg"), "lang": "en"},
+        content_type="multipart/form-data"
+    )
+    assert res_blur.status_code == 422
+    assert res_blur.get_json()["error_code"] == "blurry"
+
+    # 3. Low resolution image -> low_resolution
+    tiny = np.zeros((64, 64, 3), dtype=np.uint8)
+    _, buf_tiny = cv2.imencode(".jpg", tiny)
+    res_tiny = client.post(
+        "/api/disease/detect",
+        data={"image": (io.BytesIO(buf_tiny), "tiny.jpg"), "lang": "en"},
+        content_type="multipart/form-data"
+    )
+    assert res_tiny.status_code == 422
+    assert res_tiny.get_json()["error_code"] == "low_resolution"
 
 def test_weather_endpoint(client):
     res = client.get("/api/weather?lat=19.99&lon=73.78&lang=mr")

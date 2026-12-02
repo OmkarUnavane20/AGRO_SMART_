@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'token_storage.dart';
@@ -80,6 +82,28 @@ class ApiClient {
     }
   }
 
+  static Future<Map<String, dynamic>> patch(String endpoint, Map<String, dynamic> body, {Map<String, String>? queryParams}) async {
+    final baseUrl = await getBaseUrl();
+    var uri = Uri.parse('$baseUrl$endpoint');
+    if (queryParams != null && queryParams.isNotEmpty) {
+      uri = uri.replace(queryParameters: queryParams);
+    }
+
+    try {
+      final response = await http.patch(
+        uri,
+        headers: await _headers(json: true),
+        body: jsonEncode(body),
+      ).timeout(timeoutDuration);
+      return _processResponse(response);
+    } on SocketException {
+      throw ApiException('Server unreachable. Please check backend connection.');
+    } catch (e) {
+      if (e is ApiException) rethrow;
+      throw ApiException('Request error: $e');
+    }
+  }
+
   static Future<Map<String, dynamic>> postMultipart(
     String endpoint,
     String fieldName,
@@ -115,7 +139,19 @@ class ApiClient {
   static Future<Map<String, String>> _headers({bool json = false}) async {
     final headers = <String, String>{};
     if (json) headers['Content-Type'] = 'application/json';
-    final token = await TokenStorage.read();
+    String? token;
+    try {
+      if (Firebase.apps.isNotEmpty) {
+        final fbUser = FirebaseAuth.instance.currentUser;
+        if (fbUser != null) {
+          token = await fbUser.getIdToken();
+          if (token != null && token.isNotEmpty) {
+            await TokenStorage.write(token);
+          }
+        }
+      }
+    } catch (_) {}
+    token ??= await TokenStorage.read();
     if (token != null && token.isNotEmpty) {
       headers['Authorization'] = 'Bearer $token';
     }

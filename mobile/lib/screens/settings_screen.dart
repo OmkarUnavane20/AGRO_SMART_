@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import '../l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 import '../core/theme.dart';
+import '../l10n/app_localizations.dart';
 import '../providers/locale_provider.dart';
 import '../providers/server_provider.dart';
+import '../providers/theme_provider.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -33,6 +34,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final l10n = AppLocalizations.of(context)!;
     final localeProvider = Provider.of<LocaleProvider>(context);
     final serverProvider = Provider.of<ServerProvider>(context);
+    final themeProvider = Provider.of<ThemeProvider>(context);
+    final colors = AppTheme.colors(context);
 
     return Scaffold(
       appBar: AppBar(
@@ -43,7 +46,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // 1. Language Selection Card
+            // 1. Appearance / Theme Selection Card
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -52,7 +55,70 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.language, color: AppTheme.primaryGreen),
+                        Icon(Icons.palette_outlined, color: colors.primary),
+                        const SizedBox(width: 8),
+                        const Text(
+                          'App Theme',
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        ),
+                      ],
+                    ),
+                    const Divider(height: 20),
+                    Text(
+                      'Choose how AgroSmart looks on your device',
+                      style: TextStyle(fontSize: 12.5, color: colors.secondaryText),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _ThemeOptionCard(
+                            title: 'Light',
+                            emoji: '☀️',
+                            icon: Icons.light_mode_rounded,
+                            selected: themeProvider.themeMode == ThemeMode.light,
+                            onTap: () => themeProvider.setThemeMode(ThemeMode.light),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _ThemeOptionCard(
+                            title: 'Dark',
+                            emoji: '🌙',
+                            icon: Icons.dark_mode_rounded,
+                            selected: themeProvider.themeMode == ThemeMode.dark,
+                            onTap: () => themeProvider.setThemeMode(ThemeMode.dark),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _ThemeOptionCard(
+                            title: 'System',
+                            emoji: '⚙️',
+                            icon: Icons.settings_suggest_rounded,
+                            selected: themeProvider.themeMode == ThemeMode.system,
+                            onTap: () => themeProvider.setThemeMode(ThemeMode.system),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 14),
+
+            // 2. Language Selection Card
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.language, color: colors.primary),
                         const SizedBox(width: 8),
                         Text(l10n.selectLanguage, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                       ],
@@ -68,17 +134,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           RadioListTile<String>(
                             title: const Text('English (English)'),
                             value: 'en',
-                            activeColor: AppTheme.primaryGreen,
+                            activeColor: colors.primary,
                           ),
                           RadioListTile<String>(
                             title: const Text('मराठी (Marathi)'),
                             value: 'mr',
-                            activeColor: AppTheme.primaryGreen,
+                            activeColor: colors.primary,
                           ),
                           RadioListTile<String>(
                             title: const Text('हिन्दी (Hindi)'),
                             value: 'hi',
-                            activeColor: AppTheme.primaryGreen,
+                            activeColor: colors.primary,
                           ),
                         ],
                       ),
@@ -90,7 +156,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
             const SizedBox(height: 14),
 
-            // 2. Backend Server Configuration Card
+            // 3. Backend Server Configuration Card
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -99,7 +165,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.dns, color: AppTheme.primaryGreen),
+                        Icon(Icons.dns, color: colors.primary),
                         const SizedBox(width: 8),
                         Text(l10n.serverConfig, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                       ],
@@ -112,11 +178,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       decoration: InputDecoration(
                         hintText: l10n.serverHint,
                         suffixIcon: IconButton(
-                          icon: const Icon(Icons.save, color: AppTheme.primaryGreen),
+                          icon: Icon(Icons.save, color: colors.primary),
                           onPressed: () {
                             serverProvider.updateBaseUrl(_urlController.text);
                             ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(l10n.save), backgroundColor: AppTheme.primaryGreen),
+                              SnackBar(content: Text(l10n.save), backgroundColor: colors.primary),
                             );
                           },
                         ),
@@ -155,24 +221,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: serverProvider.lastCheckSuccess! ? Colors.green.shade50 : Colors.red.shade50,
+                          color: serverProvider.lastCheckSuccess! ? colors.softGreen : colors.errorBg,
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
-                            color: serverProvider.lastCheckSuccess! ? Colors.green.shade300 : Colors.red.shade300,
+                            color: serverProvider.lastCheckSuccess! ? colors.primary : colors.errorBorder,
                           ),
                         ),
                         child: Row(
                           children: [
                             Icon(
                               serverProvider.lastCheckSuccess! ? Icons.check_circle : Icons.error,
-                              color: serverProvider.lastCheckSuccess! ? Colors.green.shade800 : Colors.red.shade800,
+                              color: serverProvider.lastCheckSuccess! ? colors.primary : colors.errorText,
                             ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 serverProvider.lastCheckSuccess! ? l10n.connectionSuccess : l10n.connectionFailed,
                                 style: TextStyle(
-                                  color: serverProvider.lastCheckSuccess! ? Colors.green.shade900 : Colors.red.shade900,
+                                  color: serverProvider.lastCheckSuccess! ? colors.primaryText : colors.errorText,
                                   fontWeight: FontWeight.w500,
                                   fontSize: 13,
                                 ),
@@ -189,7 +255,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
             const SizedBox(height: 14),
 
-            // 3. About Section Card
+            // 4. About Section Card
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -198,7 +264,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.info, color: AppTheme.primaryGreen),
+                        Icon(Icons.info, color: colors.primary),
                         const SizedBox(width: 8),
                         Text(l10n.aboutApp, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                       ],
@@ -206,12 +272,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const Divider(height: 20),
                     Text(
                       l10n.aboutDescription,
-                      style: TextStyle(fontSize: 13.5, color: Colors.grey.shade800, height: 1.4),
+                      style: TextStyle(fontSize: 13.5, color: colors.primaryText, height: 1.4),
                     ),
                     const SizedBox(height: 12),
-                    const Text(
+                    Text(
                       'Version 1.0.0 (Production Ready)\nBuilt with Flutter (Dart) & Python Flask',
-                      style: TextStyle(fontSize: 12, color: Colors.black54),
+                      style: TextStyle(fontSize: 12, color: colors.secondaryText),
                     ),
                   ],
                 ),
@@ -219,6 +285,72 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             const SizedBox(height: 24),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ThemeOptionCard extends StatelessWidget {
+  final String title;
+  final String emoji;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _ThemeOptionCard({
+    required this.title,
+    required this.emoji,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppTheme.colors(context);
+
+    return Material(
+      color: selected ? colors.softGreen : colors.surface,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected ? colors.primary : colors.border,
+              width: selected ? 2 : 1,
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                color: selected ? colors.primary : colors.secondaryText,
+                size: 26,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '$title $emoji',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+                  color: selected ? colors.primaryText : colors.secondaryText,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Icon(
+                selected ? Icons.check_circle : Icons.radio_button_unchecked,
+                size: 16,
+                color: selected ? colors.primary : colors.border,
+              ),
+            ],
+          ),
         ),
       ),
     );

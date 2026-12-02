@@ -5,8 +5,16 @@ class FirebaseConfig {
   static bool _initialized = false;
   static bool get isInitialized => _initialized;
 
+  /// Android/Web options derived from google-services.json for project `agrosmart-1d7b1`.
+  static const FirebaseOptions _androidOptions = FirebaseOptions(
+    apiKey: 'AIzaSyD83E9AyfDDorshq_fi18tjiw88m7WyVrs',
+    appId: '1:541225376323:android:11329fd3052be81e5912f6',
+    messagingSenderId: '541225376323',
+    projectId: 'agrosmart-1d7b1',
+    storageBucket: 'agrosmart-1d7b1.firebasestorage.app',
+  );
+
   /// Initializes Firebase with platform-appropriate configurations.
-  /// Gracefully catches errors if configuration files (google-services.json) are not yet placed.
   static Future<bool> initialize() async {
     if (_initialized) return true;
 
@@ -16,44 +24,33 @@ class FirebaseConfig {
         return true;
       }
 
-      // Default options for web or Android/iOS
-      // In production, flutterfire configure generates firebase_options.dart
       if (kIsWeb) {
         await Firebase.initializeApp(
           options: const FirebaseOptions(
-            apiKey: "AIzaSyAgroSmartDemoApiKeyReplaceWithYours",
-            appId: "1:123456789:web:agrosmartdemo",
-            messagingSenderId: "123456789",
-            projectId: "agrosmart-ai",
-            authDomain: "agrosmart-ai.firebaseapp.com",
-            storageBucket: "agrosmart-ai.appspot.com",
+            apiKey: 'AIzaSyD83E9AyfDDorshq_fi18tjiw88m7WyVrs',
+            appId: '1:541225376323:android:11329fd3052be81e5912f6',
+            messagingSenderId: '541225376323',
+            projectId: 'agrosmart-1d7b1',
+            authDomain: 'agrosmart-1d7b1.firebaseapp.com',
+            storageBucket: 'agrosmart-1d7b1.firebasestorage.app',
           ),
         );
       } else {
-        // Native Android / iOS picks up google-services.json / GoogleService-Info.plist automatically
+        // Native Android / iOS reads google-services.json / GoogleService-Info.plist
         await Firebase.initializeApp();
       }
       _initialized = true;
       debugPrint('[FirebaseConfig] Firebase successfully initialized.');
       return true;
     } catch (e) {
-      debugPrint('[FirebaseConfig] Firebase initialization notice: $e');
-      // If native configuration is pending, we allow initialization with fallback options
+      debugPrint('[FirebaseConfig] Native Firebase initialization failed, trying explicit options: $e');
       try {
-        await Firebase.initializeApp(
-          options: const FirebaseOptions(
-            apiKey: "AIzaSyAgroSmartDemoApiKeyReplaceWithYours",
-            appId: "1:123456789:android:agrosmartdemo",
-            messagingSenderId: "123456789",
-            projectId: "agrosmart-ai",
-            storageBucket: "agrosmart-ai.appspot.com",
-          ),
-        );
+        await Firebase.initializeApp(options: _androidOptions);
         _initialized = true;
-        debugPrint('[FirebaseConfig] Initialized Firebase with fallback configuration.');
+        debugPrint('[FirebaseConfig] Initialized Firebase with project options.');
         return true;
       } catch (fallbackError) {
-        debugPrint('[FirebaseConfig] Fallback initialization error: $fallbackError');
+        debugPrint('[FirebaseConfig] Firebase initialization error: $fallbackError');
         return false;
       }
     }

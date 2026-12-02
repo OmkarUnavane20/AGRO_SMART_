@@ -52,12 +52,13 @@ class _FarmerLoginScreenState extends State<FarmerLoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.colors(context);
+
     return Scaffold(
-      backgroundColor: Colors.white,
       appBar: AppBar(
         title: const Text('Farmer Sign In', style: TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.white,
-        foregroundColor: const Color(0xFF1B5E20),
+        backgroundColor: Colors.transparent,
+        foregroundColor: colors.primaryText,
         elevation: 0,
       ),
       body: SafeArea(
@@ -73,31 +74,31 @@ class _FarmerLoginScreenState extends State<FarmerLoginScreen> {
                     width: 76,
                     height: 76,
                     decoration: BoxDecoration(
-                      color: AppTheme.primaryGreen.withValues(alpha: 0.12),
+                      color: colors.primary.withValues(alpha: 0.14),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.agriculture,
                       size: 42,
-                      color: AppTheme.primaryGreen,
+                      color: colors.primary,
                     ),
                   ),
                 ),
                 const SizedBox(height: 16),
-                const Text(
+                Text(
                   'Welcome Back, Farmer!',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF1B5E20),
+                    color: colors.primaryText,
                   ),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   'Sign in with your email to access your crop advisory dashboard',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+                  style: TextStyle(fontSize: 13, color: colors.secondaryText),
                 ),
                 const SizedBox(height: 28),
 
@@ -109,11 +110,11 @@ class _FarmerLoginScreenState extends State<FarmerLoginScreen> {
                   decoration: InputDecoration(
                     labelText: 'Email Address',
                     hintText: 'e.g. farmer@example.com',
-                    prefixIcon: const Icon(Icons.email_outlined, color: AppTheme.primaryGreen),
+                    prefixIcon: Icon(Icons.email_outlined, color: colors.primary),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: AppTheme.primaryGreen, width: 2),
+                      borderSide: BorderSide(color: colors.primary, width: 2),
                     ),
                   ),
                   validator: (value) {
@@ -134,18 +135,18 @@ class _FarmerLoginScreenState extends State<FarmerLoginScreen> {
                   obscureText: _obscurePassword,
                   decoration: InputDecoration(
                     labelText: 'Password',
-                    prefixIcon: const Icon(Icons.lock_outline, color: AppTheme.primaryGreen),
+                    prefixIcon: Icon(Icons.lock_outline, color: colors.primary),
                     suffixIcon: IconButton(
                       icon: Icon(
                         _obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-                        color: Colors.grey.shade600,
+                        color: colors.secondaryText,
                       ),
                       onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                     ),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: AppTheme.primaryGreen, width: 2),
+                      borderSide: BorderSide(color: colors.primary, width: 2),
                     ),
                   ),
                   validator: (value) {
@@ -172,10 +173,10 @@ class _FarmerLoginScreenState extends State<FarmerLoginScreen> {
                         ),
                       );
                     },
-                    child: const Text(
+                    child: Text(
                       'Forgot Password?',
                       style: TextStyle(
-                        color: AppTheme.primaryGreen,
+                        color: colors.primary,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -186,18 +187,14 @@ class _FarmerLoginScreenState extends State<FarmerLoginScreen> {
                 // Login Button
                 ElevatedButton(
                   onPressed: _isLoading ? null : _handleLogin,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.primaryGreen,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 15),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    elevation: 1,
-                  ),
                   child: _isLoading
-                      ? const SizedBox(
+                      ? SizedBox(
                           height: 20,
                           width: 20,
-                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                          child: CircularProgressIndicator(
+                            color: Theme.of(context).colorScheme.onPrimary,
+                            strokeWidth: 2,
+                          ),
                         )
                       : const Text(
                           'Sign In as Farmer',
@@ -210,7 +207,7 @@ class _FarmerLoginScreenState extends State<FarmerLoginScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text("Don't have a farmer account?", style: TextStyle(color: Colors.grey.shade700)),
+                    Text("Don't have a farmer account?", style: TextStyle(color: colors.secondaryText)),
                     TextButton(
                       onPressed: () {
                         Navigator.pushReplacement(
@@ -218,10 +215,10 @@ class _FarmerLoginScreenState extends State<FarmerLoginScreen> {
                           MaterialPageRoute(builder: (_) => const FarmerRegisterScreen()),
                         );
                       },
-                      child: const Text(
+                      child: Text(
                         'Register Now',
                         style: TextStyle(
-                          color: AppTheme.primaryGreen,
+                          color: colors.primary,
                           fontWeight: FontWeight.bold,
                         ),
                       ),

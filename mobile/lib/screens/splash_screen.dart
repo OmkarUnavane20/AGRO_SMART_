@@ -54,9 +54,11 @@ class _SplashScreenState extends State<SplashScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.colors(context);
+
     if (_checkingSaved) {
       return Scaffold(
-        backgroundColor: AppTheme.primaryGreen,
+        backgroundColor: Theme.of(context).appBarTheme.backgroundColor,
         body: const Center(
           child: CircularProgressIndicator(color: Colors.white),
         ),
@@ -64,7 +66,7 @@ class _SplashScreenState extends State<SplashScreen> {
     }
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: colors.background,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 20),
@@ -83,30 +85,30 @@ class _SplashScreenState extends State<SplashScreen> {
                 ),
               ),
               const SizedBox(height: 20),
-              const Text(
+              Text(
                 'Agro Smart',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 30,
                   fontWeight: FontWeight.bold,
-                  color: AppTheme.primaryGreen,
+                  color: colors.primary,
                 ),
               ),
               const SizedBox(height: 6),
-              const Text(
+              Text(
                 'स्मार्ट कृषी सहाय्यक',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 16,
-                  color: Colors.black54,
+                  color: colors.secondaryText,
                   fontWeight: FontWeight.w500,
                 ),
               ),
               const Spacer(),
-              const Text(
+              Text(
                 'Choose Your Preferred Language\nकृपया तुमची भाषा निवडा • अपनी भाषा चुनें',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.black87),
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: colors.primaryText),
               ),
               const SizedBox(height: 20),
               _buildLanguageButton(
@@ -135,13 +137,14 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   Widget _buildLanguageButton({required String title, required String subtitle, required String code}) {
+    final colors = AppTheme.colors(context);
     return ElevatedButton(
       style: ElevatedButton.styleFrom(
-        backgroundColor: Colors.white,
-        foregroundColor: AppTheme.primaryGreen,
+        backgroundColor: colors.surface,
+        foregroundColor: colors.primary,
         minimumSize: const Size.fromHeight(60),
         elevation: 2,
-        side: const BorderSide(color: AppTheme.primaryGreen, width: 2),
+        side: BorderSide(color: colors.primary, width: 2),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
       onPressed: () => _selectLanguage(code),
@@ -154,15 +157,15 @@ class _SplashScreenState extends State<SplashScreen> {
             children: [
               Text(
                 title,
-                style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: AppTheme.primaryGreen),
+                style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: colors.primary),
               ),
               Text(
                 subtitle,
-                style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+                style: TextStyle(fontSize: 13, color: colors.secondaryText),
               ),
             ],
           ),
-          const Icon(Icons.arrow_forward_ios, size: 18, color: AppTheme.primaryGreen),
+          Icon(Icons.arrow_forward_ios, size: 18, color: colors.primary),
         ],
       ),
     );

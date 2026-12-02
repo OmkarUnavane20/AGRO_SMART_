@@ -106,7 +106,10 @@ class _PriceScreenState extends State<PriceScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(l10n.priceSubtitle, style: TextStyle(fontSize: 14, color: Colors.grey.shade700)),
+            Text(
+              l10n.priceSubtitle,
+              style: TextStyle(fontSize: 14, color: AppTheme.colors(context).secondaryText),
+            ),
             const SizedBox(height: 14),
 
             // Dropdown Selectors Card
@@ -166,8 +169,12 @@ class _PriceScreenState extends State<PriceScreen> {
               const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: Colors.red.shade50, borderRadius: BorderRadius.circular(10)),
-                child: Text(_errorMessage!, style: TextStyle(color: Colors.red.shade900)),
+                decoration: BoxDecoration(
+                  color: AppTheme.colors(context).errorBg,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppTheme.colors(context).errorBorder),
+                ),
+                child: Text(_errorMessage!, style: TextStyle(color: AppTheme.colors(context).errorText)),
               ),
             ],
 
@@ -191,6 +198,8 @@ class _PriceScreenState extends State<PriceScreen> {
   }
 
   Widget _buildTrendSummaryCard(Map<String, dynamic> data, AppLocalizations l10n) {
+    final colors = AppTheme.colors(context);
+    final isDark = AppTheme.isDark(context);
     final current = data['current_price'] ?? 0.0;
     final forecast7 = data['forecast_7_days'] ?? 0.0;
     final forecast30 = data['forecast_30_days'] ?? 0.0;
@@ -201,13 +210,13 @@ class _PriceScreenState extends State<PriceScreen> {
     Color trendColor;
     IconData trendIcon;
     if (trendEn == 'Rising') {
-      trendColor = Colors.green.shade700;
+      trendColor = colors.primary;
       trendIcon = Icons.trending_up;
     } else if (trendEn == 'Falling') {
-      trendColor = Colors.red.shade700;
+      trendColor = colors.errorText;
       trendIcon = Icons.trending_down;
     } else {
-      trendColor = Colors.blue.shade700;
+      trendColor = isDark ? const Color(0xFF64B5F6) : Colors.blue.shade700;
       trendIcon = Icons.trending_flat;
     }
 
@@ -224,14 +233,20 @@ class _PriceScreenState extends State<PriceScreen> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(data['commodity'] ?? '', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                    Text("${data['market'] ?? ''}, ${data['state'] ?? ''}", style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
+                    Text(
+                      data['commodity'] ?? '',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: colors.primaryText),
+                    ),
+                    Text(
+                      "${data['market'] ?? ''}, ${data['state'] ?? ''}",
+                      style: TextStyle(color: colors.secondaryText, fontSize: 13),
+                    ),
                   ],
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(
-                    color: trendColor.withValues(alpha: 0.12),
+                    color: trendColor.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(color: trendColor),
                   ),
@@ -252,9 +267,13 @@ class _PriceScreenState extends State<PriceScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
-                _buildPriceStat(l10n.currentPrice, "₹$current", Colors.black87),
+                _buildPriceStat(l10n.currentPrice, "₹$current", colors.primaryText),
                 _buildPriceStat(l10n.forecast7Days, "₹$forecast7", trendColor),
-                _buildPriceStat(l10n.forecast30Days, "₹$forecast30", Colors.blueGrey.shade800),
+                _buildPriceStat(
+                  l10n.forecast30Days,
+                  "₹$forecast30",
+                  isDark ? colors.accent : Colors.blueGrey.shade800,
+                ),
               ],
             ),
           ],
@@ -264,12 +283,13 @@ class _PriceScreenState extends State<PriceScreen> {
   }
 
   Widget _buildPriceStat(String label, String value, Color color) {
+    final colors = AppTheme.colors(context);
     return Column(
       children: [
-        Text(label, style: const TextStyle(fontSize: 12, color: Colors.black54)),
+        Text(label, style: TextStyle(fontSize: 12, color: colors.secondaryText)),
         const SizedBox(height: 4),
         Text(value, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: color)),
-        const Text("₹ / क्विंटल", style: TextStyle(fontSize: 10, color: Colors.grey)),
+        Text("₹ / क्विंटल", style: TextStyle(fontSize: 10, color: colors.secondaryText)),
       ],
     );
   }
@@ -308,10 +328,42 @@ class _PriceScreenState extends State<PriceScreen> {
               height: 200,
               child: LineChart(
                 LineChartData(
-                  gridData: const FlGridData(show: true, drawVerticalLine: false),
-                  titlesData: const FlTitlesData(
-                    rightTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                    topTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                  gridData: FlGridData(
+                    show: true,
+                    drawVerticalLine: false,
+                    getDrawingHorizontalLine: (value) => FlLine(
+                      color: AppTheme.colors(context).border,
+                      strokeWidth: 1,
+                    ),
+                  ),
+                  titlesData: FlTitlesData(
+                    rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                    topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                    leftTitles: AxisTitles(
+                      sideTitles: SideTitles(
+                        showTitles: true,
+                        reservedSize: 44,
+                        getTitlesWidget: (value, meta) => Text(
+                          value.toInt().toString(),
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: AppTheme.colors(context).secondaryText,
+                          ),
+                        ),
+                      ),
+                    ),
+                    bottomTitles: AxisTitles(
+                      sideTitles: SideTitles(
+                        showTitles: true,
+                        getTitlesWidget: (value, meta) => Text(
+                          value.toInt().toString(),
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: AppTheme.colors(context).secondaryText,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                   borderData: FlBorderData(show: false),
                   minY: (minPrice * 0.9).floorToDouble(),
@@ -320,13 +372,13 @@ class _PriceScreenState extends State<PriceScreen> {
                     LineChartBarData(
                       spots: spots,
                       isCurved: true,
-                      color: AppTheme.primaryGreen,
+                      color: AppTheme.colors(context).primary,
                       barWidth: 3,
                       isStrokeCapRound: true,
                       dotData: const FlDotData(show: true),
                       belowBarData: BarAreaData(
                         show: true,
-                        color: AppTheme.primaryGreen.withValues(alpha: 0.15),
+                        color: AppTheme.colors(context).primary.withValues(alpha: 0.16),
                       ),
                     ),
                   ],

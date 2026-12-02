@@ -98,6 +98,7 @@ class _CropScreenState extends State<CropScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = AppTheme.colors(context);
 
     return Scaffold(
       appBar: AppBar(
@@ -110,7 +111,7 @@ class _CropScreenState extends State<CropScreen> {
           children: [
             Text(
               l10n.cropRecSubtitle,
-              style: TextStyle(fontSize: 14, color: Colors.grey.shade700),
+              style: TextStyle(fontSize: 14, color: colors.secondaryText),
             ),
             const SizedBox(height: 12),
 
@@ -123,7 +124,7 @@ class _CropScreenState extends State<CropScreen> {
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.science, color: AppTheme.primaryGreen),
+                        Icon(Icons.science, color: colors.primary),
                         const SizedBox(width: 8),
                         Text(
                           l10n.soilNutrients,
@@ -235,10 +236,13 @@ class _CropScreenState extends State<CropScreen> {
             ElevatedButton(
               onPressed: _isLoading ? null : _submitRecommendation,
               child: _isLoading
-                  ? const SizedBox(
+                  ? SizedBox(
                       height: 24,
                       width: 24,
-                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        color: Theme.of(context).colorScheme.onPrimary,
+                        strokeWidth: 2,
+                      ),
                     )
                   : Text(l10n.recommendButton),
             ),
@@ -248,13 +252,13 @@ class _CropScreenState extends State<CropScreen> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.red.shade50,
+                  color: colors.errorBg,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Colors.red.shade200),
+                  border: Border.all(color: colors.errorBorder),
                 ),
                 child: Text(
                   _errorMessage!,
-                  style: TextStyle(color: Colors.red.shade900, fontWeight: FontWeight.w500),
+                  style: TextStyle(color: colors.errorText, fontWeight: FontWeight.w500),
                 ),
               ),
             ],
@@ -264,7 +268,7 @@ class _CropScreenState extends State<CropScreen> {
               const SizedBox(height: 20),
               Text(
                 l10n.topRecommendedCrops,
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppTheme.primaryGreen),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: colors.primary),
               ),
               const SizedBox(height: 8),
               ..._topCrops!.map((c) => _buildCropResultCard(c, l10n)),
@@ -286,6 +290,7 @@ class _CropScreenState extends State<CropScreen> {
     int? divisions,
     required ValueChanged<double> onChanged,
   }) {
+    final colors = AppTheme.colors(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4.0),
       child: Column(
@@ -296,7 +301,7 @@ class _CropScreenState extends State<CropScreen> {
               Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
               Text(
                 "${value.toStringAsFixed(1)} $unit",
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppTheme.primaryGreen),
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: colors.primary),
               ),
             ],
           ),
@@ -305,7 +310,7 @@ class _CropScreenState extends State<CropScreen> {
             min: min,
             max: max,
             divisions: divisions ?? (max - min).toInt(),
-            activeColor: AppTheme.primaryGreen,
+            activeColor: colors.primary,
             onChanged: onChanged,
           ),
         ],
@@ -314,6 +319,7 @@ class _CropScreenState extends State<CropScreen> {
   }
 
   Widget _buildCropResultCard(dynamic crop, AppLocalizations l10n) {
+    final colors = AppTheme.colors(context);
     final name = crop['crop_name'] ?? crop['key'];
     final confidence = crop['confidence'] ?? 0.0;
 
@@ -326,18 +332,18 @@ class _CropScreenState extends State<CropScreen> {
         leading: Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: AppTheme.primaryGreen.withValues(alpha: 0.12),
+            color: colors.primary.withValues(alpha: 0.14),
             shape: BoxShape.circle,
           ),
-          child: const Icon(Icons.eco, color: AppTheme.primaryGreen, size: 28),
+          child: Icon(Icons.eco, color: colors.primary, size: 28),
         ),
         title: Text(
           name,
-          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+          style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: colors.primaryText),
         ),
         subtitle: Text(
           "${l10n.confidence}: $confidence%",
-          style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
+          style: TextStyle(fontSize: 13, color: colors.secondaryText),
         ),
         trailing: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),

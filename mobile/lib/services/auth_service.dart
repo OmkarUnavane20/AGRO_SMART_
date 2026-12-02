@@ -41,15 +41,28 @@ class AuthService {
         await TokenStorage.write(idToken);
       }
 
-      // Call Flask backend to verify token and store profile in Firestore
-      final response = await ApiClient.post('/api/auth/register', {
-        'name': fullName.trim(),
-        'email': email.trim().toLowerCase(),
-        'mobile': mobileNumber.trim(),
-        'village': village?.trim() ?? '',
-        'district': district?.trim() ?? '',
-        'state': (state == null || state.trim().isEmpty) ? 'Maharashtra' : state.trim(),
-      });
+      // Call Flask backend to verify token and store profile in Firestore.
+      // If backend registration fails, roll back the new Firebase Auth account
+      // so the user isn't stuck with 'email-already-in-use' on retry.
+      final Map<String, dynamic> response;
+      try {
+        response = await ApiClient.post('/api/auth/register', {
+          'name': fullName.trim(),
+          'email': email.trim().toLowerCase(),
+          'mobile': mobileNumber.trim(),
+          'village': village?.trim() ?? '',
+          'district': district?.trim() ?? '',
+          'state': (state == null || state.trim().isEmpty) ? 'Maharashtra' : state.trim(),
+        });
+      } catch (backendError) {
+        try {
+          await user.delete();
+        } catch (rollbackErr) {
+          debugPrint('[AuthService] Rollback delete warning: $rollbackErr');
+        }
+        await TokenStorage.clear();
+        rethrow;
+      }
 
       final userData = response['data']?['user'] as Map<String, dynamic>?;
       if (userData != null) {
@@ -117,6 +130,9 @@ class AuthService {
 
       if (!profile.isFarmer) {
         await logout();
+        if (profile.role == 'pending') {
+          throw ApiException('Account profile was not completed. Please register your account again.', 403);
+        }
         throw ApiException('This account is registered with role "${profile.role}". Please use the Admin Portal.', 403);
       }
 
@@ -197,9 +213,14 @@ class AuthService {
       await _firebase.sendPasswordResetEmail(email);
     } on FirebaseAuthException catch (e) {
       debugPrint('[AuthService] Password reset notice: ${e.code}');
-      // For security, do not expose whether an email exists or not
+      // Security: Do not reveal whether an email address belongs to an existing account
+      if (e.code == 'user-not-found') {
+        return;
+      }
+      throw ApiException(_mapFirebaseAuthError(e));
     } catch (e) {
-      debugPrint('[AuthService] Unexpected password reset exception: $e');
+      if (e is ApiException) rethrow;
+      throw ApiException('Could not send password reset email: $e');
     }
   }
 
@@ -259,7 +280,7 @@ class AuthService {
   }
 
   Future<void> updateFarmerStatus(String uid, String status) async {
-    await ApiClient.post('/api/admin/farmers/$uid/status', {'status': status});
+    await ApiClient.patch('/api/admin/farmers/$uid/status', {'status': status});
   }
 
   Future<Map<String, int>> fetchAdminMetrics() async {
@@ -273,6 +294,10 @@ class AuthService {
   }
 
   String _mapFirebaseAuthError(FirebaseAuthException e) {
+    final msg = e.message ?? '';
+    if (msg.contains('CONFIGURATION_NOT_FOUND')) {
+      return 'Firebase Authentication is not enabled yet. In Firebase Console (agrosmart-1d7b1), open Build -> Authentication -> click "Get started" and enable Email/Password.';
+    }
     switch (e.code) {
       case 'user-not-found':
       case 'wrong-password':
@@ -286,6 +311,10 @@ class AuthService {
         return 'Password is too weak. Please use at least 8 characters.';
       case 'user-disabled':
         return 'This account has been disabled. Please contact support.';
+      case 'operation-not-allowed':
+        return 'Email/Password sign-in is disabled in Firebase Console. Enable it under Authentication -> Sign-in method.';
+      case 'invalid-api-key':
+        return 'Firebase API key is invalid. Check google-services.json and rebuild the app.';
       case 'too-many-requests':
         return 'Too many attempts. Please wait a few minutes and try again.';
       case 'network-request-failed':

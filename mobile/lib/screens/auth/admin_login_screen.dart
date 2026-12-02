@@ -51,12 +51,13 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.colors(context);
+
     return Scaffold(
-      backgroundColor: Colors.white,
       appBar: AppBar(
         title: const Text('Admin Portal', style: TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.white,
-        foregroundColor: const Color(0xFF1B5E20),
+        backgroundColor: Colors.transparent,
+        foregroundColor: colors.primaryText,
         elevation: 0,
       ),
       body: SafeArea(
@@ -72,31 +73,31 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                     width: 76,
                     height: 76,
                     decoration: BoxDecoration(
-                      color: const Color(0xFF1B5E20).withValues(alpha: 0.12),
+                      color: colors.primary.withValues(alpha: 0.14),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.admin_panel_settings,
                       size: 44,
-                      color: Color(0xFF1B5E20),
+                      color: colors.primary,
                     ),
                   ),
                 ),
                 const SizedBox(height: 16),
-                const Text(
+                Text(
                   'Administrator Access',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF1B5E20),
+                    color: colors.primaryText,
                   ),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   'Authorized agricultural department and administration personnel only',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+                  style: TextStyle(fontSize: 13, color: colors.secondaryText),
                 ),
                 const SizedBox(height: 28),
 
@@ -104,18 +105,18 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFFF8E1),
+                    color: colors.warningBg,
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Colors.amber.shade400),
+                    border: Border.all(color: colors.warningBorder),
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.shield_outlined, color: Colors.amber.shade900, size: 22),
+                      Icon(Icons.shield_outlined, color: colors.warningText, size: 22),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           'Public registration is disabled for administrators. Credentials must be provisioned via the secure backend console.',
-                          style: TextStyle(fontSize: 11.5, color: Colors.amber.shade900, height: 1.25),
+                          style: TextStyle(fontSize: 11.5, color: colors.warningText, height: 1.25),
                         ),
                       ),
                     ],
@@ -131,7 +132,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                   decoration: InputDecoration(
                     labelText: 'Administrator Email',
                     hintText: 'admin@agrosmart.app',
-                    prefixIcon: const Icon(Icons.security, color: Color(0xFF1B5E20)),
+                    prefixIcon: Icon(Icons.security, color: colors.primary),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                   validator: (val) {
@@ -150,11 +151,11 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                   obscureText: _obscurePassword,
                   decoration: InputDecoration(
                     labelText: 'Password',
-                    prefixIcon: const Icon(Icons.lock_outline, color: Color(0xFF1B5E20)),
+                    prefixIcon: Icon(Icons.lock_outline, color: colors.primary),
                     suffixIcon: IconButton(
                       icon: Icon(
                         _obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-                        color: Colors.grey.shade600,
+                        color: colors.secondaryText,
                       ),
                       onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                     ),
@@ -179,9 +180,9 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                         ),
                       );
                     },
-                    child: const Text(
+                    child: Text(
                       'Forgot Password?',
-                      style: TextStyle(color: Color(0xFF1B5E20), fontWeight: FontWeight.w600),
+                      style: TextStyle(color: colors.primary, fontWeight: FontWeight.w600),
                     ),
                   ),
                 ),
@@ -190,18 +191,14 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                 // Login Button
                 ElevatedButton(
                   onPressed: _isLoading ? null : _handleAdminLogin,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1B5E20),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 15),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    elevation: 1,
-                  ),
                   child: _isLoading
-                      ? const SizedBox(
+                      ? SizedBox(
                           height: 20,
                           width: 20,
-                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                          child: CircularProgressIndicator(
+                            color: Theme.of(context).colorScheme.onPrimary,
+                            strokeWidth: 2,
+                          ),
                         )
                       : const Text(
                           'Verify & Access Admin Dashboard',

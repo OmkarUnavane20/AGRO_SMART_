@@ -43,3 +43,25 @@ class Config:
     FIREBASE_CREDENTIALS_PATH = os.getenv("FIREBASE_CREDENTIALS_PATH", str(BASE_DIR / "serviceAccountKey.json"))
     FIREBASE_SERVICE_ACCOUNT_JSON = os.getenv("FIREBASE_SERVICE_ACCOUNT_JSON", "")
     FIREBASE_PROJECT_ID = os.getenv("FIREBASE_PROJECT_ID", "")
+
+    # Plant Disease Detection Configuration & Quality Gate Thresholds
+    DISEASE_CLASSES_PATH = os.getenv("DISEASE_CLASSES_PATH", str(MODELS_DIR / "classes.json"))
+    DISEASE_FINETUNED_MODEL_PATH = os.getenv(
+        "DISEASE_FINETUNED_MODEL_PATH", str(MODELS_DIR / "plant_disease_finetuned.pt")
+    )
+    DISEASE_BASE_MODEL_PATH = os.getenv(
+        "DISEASE_BASE_MODEL_PATH", str(MODELS_DIR / "plant_disease_model_1_latest.pt")
+    )
+    DISEASE_HF_REPO_ID = os.getenv("DISEASE_HF_REPO_ID", "gopalkumr/Plant-disease-detection")
+    DISEASE_AUTO_DOWNLOAD = os.getenv("DISEASE_AUTO_DOWNLOAD", "true").lower() == "true"
+    DISEASE_NORMALIZE_MODE = os.getenv("DISEASE_NORMALIZE_MODE", "zero_one")  # 'zero_one' or 'imagenet'
+
+    # Tuned Image Quality Gate Thresholds
+    DISEASE_MIN_RESOLUTION = int(os.getenv("DISEASE_MIN_RESOLUTION", 128))
+    DISEASE_MIN_BLUR_VARIANCE = float(os.getenv("DISEASE_MIN_BLUR_VARIANCE", 50.0))
+    DISEASE_MIN_BRIGHTNESS = float(os.getenv("DISEASE_MIN_BRIGHTNESS", 35.0))
+    DISEASE_MAX_BRIGHTNESS = float(os.getenv("DISEASE_MAX_BRIGHTNESS", 225.0))
+    DISEASE_MIN_LEAF_RATIO = float(os.getenv("DISEASE_MIN_LEAF_RATIO", 0.08))
+    DISEASE_BG_SOFT_THRESHOLD = float(os.getenv("DISEASE_BG_SOFT_THRESHOLD", 0.65))
+    DISEASE_CONFIDENCE_THRESHOLD = float(os.getenv("DISEASE_CONFIDENCE_THRESHOLD", 0.60))
+    DISEASE_HEALTHY_MARGIN_THRESHOLD = float(os.getenv("DISEASE_HEALTHY_MARGIN_THRESHOLD", 0.15))

@@ -34,15 +34,14 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final weatherProv = Provider.of<WeatherProvider>(context);
+    final colors = AppTheme.colors(context);
 
     return Scaffold(
      appBar: AppBar(
-  backgroundColor: const Color(0xFF1B5E20),
-  foregroundColor: Colors.white,
   centerTitle: true,
 
   leading: IconButton(
-    icon: const Icon(Icons.person_outline, color: Colors.white, size: 28),
+    icon: const Icon(Icons.person_outline, size: 28),
     tooltip: 'Profile',
     onPressed: () {
       Navigator.push(
@@ -55,7 +54,6 @@ class _HomeScreenState extends State<HomeScreen> {
   title: Text(
     l10n.appTitle,
     style: const TextStyle(
-      color: Colors.white,
       fontSize: 30,
       fontWeight: FontWeight.bold,
       letterSpacing: 1.2,
@@ -66,7 +64,6 @@ class _HomeScreenState extends State<HomeScreen> {
     IconButton(
       icon: const Icon(
         Icons.settings,
-        color: Colors.white,
         size: 28,
       ),
       tooltip: l10n.settings,
@@ -97,7 +94,7 @@ class _HomeScreenState extends State<HomeScreen> {
               // Welcome header
               Text(
                 l10n.welcomeFarmer,
-                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppTheme.primaryGreen),
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: colors.primary),
               ),
               const SizedBox(height: 10),
 
@@ -107,7 +104,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 16),
               Text(
                 l10n.exploreModules,
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: colors.primaryText),
               ),
               const SizedBox(height: 12),
 
@@ -298,7 +295,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 textAlign: TextAlign.center,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.black87),
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.colors(context).primaryText,
+                ),
               ),
             ],
           ),

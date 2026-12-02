@@ -22,13 +22,66 @@ class _DiseaseScreenState extends State<DiseaseScreen> {
   Map<String, dynamic>? _detectionResult;
   final ImagePicker _picker = ImagePicker();
 
+  // Plant selection before upload (Requirement A)
+  String _selectedPlant = 'auto';
+  List<Map<String, String>> _plantOptions = const [
+    {'id': 'auto', 'label': 'Not sure / Auto-detect'},
+    {'id': 'Apple', 'label': 'Apple'},
+    {'id': 'Blueberry', 'label': 'Blueberry'},
+    {'id': 'Cherry', 'label': 'Cherry'},
+    {'id': 'Corn', 'label': 'Corn (Maize)'},
+    {'id': 'Grape', 'label': 'Grape'},
+    {'id': 'Orange', 'label': 'Orange'},
+    {'id': 'Peach', 'label': 'Peach'},
+    {'id': 'Pepper,_bell', 'label': 'Bell Pepper (Capsicum)'},
+    {'id': 'Potato', 'label': 'Potato'},
+    {'id': 'Raspberry', 'label': 'Raspberry'},
+    {'id': 'Soybean', 'label': 'Soybean'},
+    {'id': 'Squash', 'label': 'Squash (Gourd)'},
+    {'id': 'Strawberry', 'label': 'Strawberry'},
+    {'id': 'Tomato', 'label': 'Tomato'},
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadPlantOptions());
+  }
+
+  Future<void> _loadPlantOptions() async {
+    final lang = Provider.of<LocaleProvider>(context, listen: false).languageCode;
+    try {
+      final res = await ApiClient.get('/api/disease/plants', queryParams: {'lang': lang});
+      if (res['success'] == true && res['data'] is List && mounted) {
+        final loaded = (res['data'] as List)
+            .whereType<Map>()
+            .map((e) => {
+                  'id': e['id']?.toString() ?? 'auto',
+                  'label': e['label']?.toString() ?? '',
+                })
+            .where((e) => e['label']!.isNotEmpty)
+            .toList();
+        if (loaded.isNotEmpty) {
+          setState(() {
+            _plantOptions = loaded;
+            if (!_plantOptions.any((p) => p['id'] == _selectedPlant)) {
+              _selectedPlant = 'auto';
+            }
+          });
+        }
+      }
+    } catch (_) {
+      // Keep built-in default plant options when offline
+    }
+  }
+
   Future<void> _pickImage(ImageSource source) async {
     try {
       final pickedFile = await _picker.pickImage(
         source: source,
-        maxWidth: 1024,
-        maxHeight: 1024,
-        imageQuality: 85,
+        maxWidth: 1280,
+        maxHeight: 1280,
+        imageQuality: 92, // Preserve fine lesion texture without heavy JPEG compression blur
       );
       if (pickedFile != null) {
         setState(() {
@@ -59,7 +112,10 @@ class _DiseaseScreenState extends State<DiseaseScreen> {
         '/api/disease/detect',
         'image',
         _selectedImage!,
-        fields: {'lang': lang},
+        fields: {
+          'lang': lang,
+          'plant': _selectedPlant,
+        },
       );
 
       if (res['success'] == true) {
@@ -99,15 +155,49 @@ class _DiseaseScreenState extends State<DiseaseScreen> {
               l10n.diseaseSubtitle,
               style: TextStyle(fontSize: 14, color: Colors.grey.shade700),
             ),
+            const SizedBox(height: 12),
+
+            // Requirement G: Short photo guide tip before upload
+            _buildPhotoGuideTip(),
+            const SizedBox(height: 12),
+
+            // Requirement A: Plant selection dropdown BEFORE upload
+            DropdownButtonFormField<String>(
+              initialValue: _selectedPlant,
+              decoration: InputDecoration(
+                labelText: '${l10n.selectCrop} (Optional)',
+                prefixIcon: const Icon(Icons.eco_outlined, color: AppTheme.primaryGreen),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              ),
+              isExpanded: true,
+              items: _plantOptions
+                  .map(
+                    (plant) => DropdownMenuItem<String>(
+                      value: plant['id'],
+                      child: Text(plant['label'] ?? '', overflow: TextOverflow.ellipsis),
+                    ),
+                  )
+                  .toList(),
+              onChanged: _isLoading
+                  ? null
+                  : (val) {
+                      if (val != null) {
+                        setState(() {
+                          _selectedPlant = val;
+                        });
+                      }
+                    },
+            ),
             const SizedBox(height: 14),
 
             // Image Preview or Placeholder Box
             Container(
-              height: 240,
+              height: 230,
               decoration: BoxDecoration(
-                color: Colors.grey.shade100,
+                color: AppTheme.colors(context).secondarySurface,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.grey.shade300, width: 2),
+                border: Border.all(color: AppTheme.colors(context).border, width: 2),
               ),
               child: _selectedImage != null
                   ? ClipRRect(
@@ -117,11 +207,18 @@ class _DiseaseScreenState extends State<DiseaseScreen> {
                   : Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.add_a_photo_outlined, size: 54, color: Colors.grey.shade400),
+                        Icon(
+                          Icons.add_a_photo_outlined,
+                          size: 54,
+                          color: AppTheme.colors(context).secondaryText.withValues(alpha: 0.7),
+                        ),
                         const SizedBox(height: 8),
                         Text(
                           'No leaf image selected',
-                          style: TextStyle(color: Colors.grey.shade600, fontSize: 14),
+                          style: TextStyle(
+                            color: AppTheme.colors(context).secondaryText,
+                            fontSize: 14,
+                          ),
                         ),
                       ],
                     ),
@@ -171,24 +268,27 @@ class _DiseaseScreenState extends State<DiseaseScreen> {
                   : Text(l10n.detectButton),
             ),
 
-            // Error display
+            // Error display (blurry / dark / overexposed / low leaf area)
             if (_errorMessage != null) ...[
               const SizedBox(height: 14),
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.red.shade50,
+                  color: AppTheme.colors(context).errorBg,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Colors.red.shade200),
+                  border: Border.all(color: AppTheme.colors(context).errorBorder),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.error_outline, color: Colors.red),
+                    Icon(Icons.error_outline, color: AppTheme.colors(context).errorText),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         _errorMessage!,
-                        style: TextStyle(color: Colors.red.shade900, fontWeight: FontWeight.w500),
+                        style: TextStyle(
+                          color: AppTheme.colors(context).errorText,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
                   ],
@@ -209,16 +309,52 @@ class _DiseaseScreenState extends State<DiseaseScreen> {
     );
   }
 
+  Widget _buildPhotoGuideTip() {
+    final colors = AppTheme.colors(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: colors.softGreen,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colors.primary.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.tips_and_updates_outlined, color: colors.primary, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Photo Tip: Capture one close-up leaf in bright natural light, hold steady in focus, and keep hands or shadows off the leaf.',
+              style: TextStyle(fontSize: 12.5, color: colors.primaryText, height: 1.3),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildDiagnosisCard(Map<String, dynamic> data, AppLocalizations l10n) {
-    final bool isHealthy = data['is_healthy'] == true;
+    final colors = AppTheme.colors(context);
+    final bool uncertain = data['uncertain'] == true;
+    final bool isHealthy = !uncertain && data['is_healthy'] == true;
     final String crop = data['crop'] ?? '';
     final String disease = data['disease_name'] ?? '';
     final double confidence = (data['confidence'] as num?)?.toDouble() ?? 0.0;
+    final String? uncertaintyMessage = data['uncertainty_message'] as String?;
+    final List<dynamic> topPredictions = data['top_predictions'] ?? [];
     final String symptoms = data['symptoms'] ?? '';
     final String causes = data['causes'] ?? '';
     final List<dynamic> prevention = data['prevention'] ?? [];
     final List<dynamic> management = data['management'] ?? [];
     final String disclaimer = data['disclaimer'] ?? '';
+
+    final Color headerColor = uncertain
+        ? colors.warningText
+        : (isHealthy ? colors.primary : colors.errorText);
+    final IconData headerIcon = uncertain
+        ? Icons.help_outline_rounded
+        : (isHealthy ? Icons.check_circle : Icons.warning_amber_rounded);
 
     return Card(
       elevation: 3,
@@ -228,36 +364,113 @@ class _DiseaseScreenState extends State<DiseaseScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (uncertain && uncertaintyMessage != null) ...[
+              Container(
+                padding: const EdgeInsets.all(12),
+                margin: const EdgeInsets.only(bottom: 14),
+                decoration: BoxDecoration(
+                  color: colors.warningBg,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: colors.warningBorder),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.warning_amber_rounded, color: colors.warningText, size: 22),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        uncertaintyMessage,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: colors.warningText,
+                          height: 1.3,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+
             Row(
               children: [
-                Icon(
-                  isHealthy ? Icons.check_circle : Icons.warning_amber_rounded,
-                  color: isHealthy ? AppTheme.primaryGreen : Colors.red,
-                  size: 28,
-                ),
+                Icon(headerIcon, color: headerColor, size: 28),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        "$crop - $disease",
+                        uncertain ? 'Most Likely: $crop - $disease' : '$crop - $disease',
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
-                          color: isHealthy ? AppTheme.primaryGreen : Colors.red.shade900,
+                          color: headerColor,
                         ),
                       ),
                       Text(
-                        "${l10n.confidenceScore}: $confidence%",
-                        style: TextStyle(fontSize: 13, color: Colors.grey.shade700, fontWeight: FontWeight.w500),
+                        '${l10n.confidenceScore}: ${confidence.toStringAsFixed(1)}%',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: colors.secondaryText,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ],
                   ),
                 ),
               ],
             ),
-            const Divider(height: 24),
+
+            // Top 3 Possibilities Breakdown (Requirement E)
+            if (topPredictions.isNotEmpty) ...[
+              const Divider(height: 22),
+              _buildSectionHeader('Top 3 Possibilities', Icons.analytics_outlined),
+              const SizedBox(height: 8),
+              ...topPredictions.take(3).map((item) {
+                final m = item as Map<String, dynamic>;
+                final label = '${m['crop'] ?? ''} - ${m['disease_name'] ?? ''}';
+                final pct = (m['confidence'] as num?)?.toDouble() ?? 0.0;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              label,
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          Text(
+                            '${pct.toStringAsFixed(1)}%',
+                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: LinearProgressIndicator(
+                          value: (pct / 100.0).clamp(0.0, 1.0),
+                          minHeight: 6,
+                          backgroundColor: colors.secondarySurface,
+                          color: colors.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+            ],
+
+            const Divider(height: 22),
 
             if (symptoms.isNotEmpty) ...[
               _buildSectionHeader(l10n.symptoms, Icons.visibility),
@@ -295,26 +508,33 @@ class _DiseaseScreenState extends State<DiseaseScreen> {
   }
 
   Widget _buildSectionHeader(String title, IconData icon) {
+    final colors = AppTheme.colors(context);
     return Row(
       children: [
-        Icon(icon, size: 18, color: AppTheme.primaryGreen),
+        Icon(icon, size: 18, color: colors.primary),
         const SizedBox(width: 6),
         Text(
           title,
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.black87),
+          style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: colors.primaryText),
         ),
       ],
     );
   }
 
   Widget _buildBulletPoint(String text) {
+    final colors = AppTheme.colors(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3.0),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text("• ", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppTheme.primaryGreen)),
-          Expanded(child: Text(text, style: const TextStyle(fontSize: 13.5, height: 1.35))),
+          Text("• ", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: colors.primary)),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(fontSize: 13.5, height: 1.35, color: colors.primaryText),
+            ),
+          ),
         ],
       ),
     );

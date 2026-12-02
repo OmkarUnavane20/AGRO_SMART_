@@ -52,10 +52,11 @@ class _FarmerRegisterScreenState extends State<FarmerRegisterScreen> {
     setState(() => _isLoading = true);
     final auth = Provider.of<AuthProvider>(context, listen: false);
 
+    final cleanedMobile = _mobileController.text.replaceAll(RegExp(r'[\s\-]'), '').trim();
     final success = await auth.registerFarmer(
       fullName: _nameController.text.trim(),
       email: _emailController.text.trim(),
-      mobileNumber: _mobileController.text.trim(),
+      mobileNumber: cleanedMobile,
       password: _passwordController.text,
       village: _villageController.text.trim(),
       district: _districtController.text.trim(),
@@ -66,13 +67,13 @@ class _FarmerRegisterScreenState extends State<FarmerRegisterScreen> {
     setState(() => _isLoading = false);
 
     if (success) {
+      // Pop back to root so AuthRouter renders Farmer Dashboard cleanly
+      Navigator.of(context).popUntil((route) => route.isFirst);
       NotificationHelper.show(
         context,
         'Registration successful! Welcome to AgroSmart.',
         isError: false,
       );
-      // AuthRouter will immediately take them to Farmer Dashboard
-      Navigator.of(context).popUntil((route) => route.isFirst);
     } else {
       final error = auth.errorMessage ?? 'Registration could not be completed.';
       NotificationHelper.show(context, error, isError: true);
@@ -81,12 +82,13 @@ class _FarmerRegisterScreenState extends State<FarmerRegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.colors(context);
+
     return Scaffold(
-      backgroundColor: Colors.white,
       appBar: AppBar(
         title: const Text('Farmer Registration', style: TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.white,
-        foregroundColor: const Color(0xFF1B5E20),
+        backgroundColor: Colors.transparent,
+        foregroundColor: colors.primaryText,
         elevation: 0,
       ),
       body: SafeArea(
@@ -97,18 +99,18 @@ class _FarmerRegisterScreenState extends State<FarmerRegisterScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
+                Text(
                   'Create Your Farmer Account',
                   style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF1B5E20),
+                    color: colors.primaryText,
                   ),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   'Register with your details to access personalized AI farming assistance',
-                  style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+                  style: TextStyle(fontSize: 13, color: colors.secondaryText),
                 ),
                 const SizedBox(height: 20),
 
@@ -119,7 +121,7 @@ class _FarmerRegisterScreenState extends State<FarmerRegisterScreen> {
                   decoration: InputDecoration(
                     labelText: 'Full Name *',
                     hintText: 'e.g. Ramesh Patil',
-                    prefixIcon: const Icon(Icons.person_outline, color: AppTheme.primaryGreen),
+                    prefixIcon: Icon(Icons.person_outline, color: colors.primary),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                   validator: (val) {
@@ -138,7 +140,7 @@ class _FarmerRegisterScreenState extends State<FarmerRegisterScreen> {
                   decoration: InputDecoration(
                     labelText: 'Email Address *',
                     hintText: 'farmer@example.com',
-                    prefixIcon: const Icon(Icons.email_outlined, color: AppTheme.primaryGreen),
+                    prefixIcon: Icon(Icons.email_outlined, color: colors.primary),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                   validator: (val) {
@@ -158,7 +160,7 @@ class _FarmerRegisterScreenState extends State<FarmerRegisterScreen> {
                   decoration: InputDecoration(
                     labelText: 'Mobile Number *',
                     hintText: '10-digit mobile number',
-                    prefixIcon: const Icon(Icons.phone_outlined, color: AppTheme.primaryGreen),
+                    prefixIcon: Icon(Icons.phone_outlined, color: colors.primary),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                   validator: (val) {
@@ -207,7 +209,7 @@ class _FarmerRegisterScreenState extends State<FarmerRegisterScreen> {
                   controller: _stateController,
                   decoration: InputDecoration(
                     labelText: 'State',
-                    prefixIcon: const Icon(Icons.location_on_outlined, color: AppTheme.primaryGreen),
+                    prefixIcon: Icon(Icons.location_on_outlined, color: colors.primary),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                 ),
@@ -220,11 +222,11 @@ class _FarmerRegisterScreenState extends State<FarmerRegisterScreen> {
                   decoration: InputDecoration(
                     labelText: 'Password *',
                     hintText: 'Minimum 8 characters',
-                    prefixIcon: const Icon(Icons.lock_outline, color: AppTheme.primaryGreen),
+                    prefixIcon: Icon(Icons.lock_outline, color: colors.primary),
                     suffixIcon: IconButton(
                       icon: Icon(
                         _obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-                        color: Colors.grey.shade600,
+                        color: colors.secondaryText,
                       ),
                       onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                     ),
@@ -244,11 +246,11 @@ class _FarmerRegisterScreenState extends State<FarmerRegisterScreen> {
                   obscureText: _obscureConfirm,
                   decoration: InputDecoration(
                     labelText: 'Confirm Password *',
-                    prefixIcon: const Icon(Icons.lock_reset_outlined, color: AppTheme.primaryGreen),
+                    prefixIcon: Icon(Icons.lock_reset_outlined, color: colors.primary),
                     suffixIcon: IconButton(
                       icon: Icon(
                         _obscureConfirm ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-                        color: Colors.grey.shade600,
+                        color: colors.secondaryText,
                       ),
                       onPressed: () => setState(() => _obscureConfirm = !_obscureConfirm),
                     ),
@@ -265,18 +267,14 @@ class _FarmerRegisterScreenState extends State<FarmerRegisterScreen> {
                 // Register Button
                 ElevatedButton(
                   onPressed: _isLoading ? null : _handleRegister,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.primaryGreen,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 15),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    elevation: 1,
-                  ),
                   child: _isLoading
-                      ? const SizedBox(
+                      ? SizedBox(
                           height: 20,
                           width: 20,
-                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                          child: CircularProgressIndicator(
+                            color: Theme.of(context).colorScheme.onPrimary,
+                            strokeWidth: 2,
+                          ),
                         )
                       : const Text(
                           'Complete Farmer Registration',
@@ -289,7 +287,7 @@ class _FarmerRegisterScreenState extends State<FarmerRegisterScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text("Already registered?", style: TextStyle(color: Colors.grey.shade700)),
+                    Text("Already registered?", style: TextStyle(color: colors.secondaryText)),
                     TextButton(
                       onPressed: () {
                         Navigator.pushReplacement(
@@ -297,10 +295,10 @@ class _FarmerRegisterScreenState extends State<FarmerRegisterScreen> {
                           MaterialPageRoute(builder: (_) => const FarmerLoginScreen()),
                         );
                       },
-                      child: const Text(
+                      child: Text(
                         'Farmer Login',
                         style: TextStyle(
-                          color: AppTheme.primaryGreen,
+                          color: colors.primary,
                           fontWeight: FontWeight.bold,
                         ),
                       ),

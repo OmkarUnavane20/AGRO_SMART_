@@ -1,18 +1,23 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import '../models/user_model.dart';
 
 class FirebaseService {
-  final FirebaseAuth _auth = FirebaseAuth.instance;
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  bool get isAvailable => Firebase.apps.isNotEmpty;
 
-  Stream<User?> get authStateChanges => _auth.authStateChanges();
-  User? get currentUser => _auth.currentUser;
+  FirebaseAuth get _auth => FirebaseAuth.instance;
+  FirebaseFirestore get _firestore => FirebaseFirestore.instance;
+
+  Stream<User?> get authStateChanges =>
+      isAvailable ? _auth.authStateChanges() : const Stream<User?>.empty();
+
+  User? get currentUser => isAvailable ? _auth.currentUser : null;
 
   /// Retrieves the current user's Firebase ID token for API authentication.
   Future<String?> getIdToken({bool forceRefresh = false}) async {
-    final user = _auth.currentUser;
+    final user = currentUser;
     if (user == null) return null;
     return await user.getIdToken(forceRefresh);
   }
@@ -51,6 +56,7 @@ class FirebaseService {
 
   /// Fetches user profile document directly from Cloud Firestore: users/{uid}
   Future<UserModel?> getUserProfile(String uid) async {
+    if (!isAvailable) return null;
     try {
       final doc = await _firestore.collection('users').doc(uid).get();
       if (doc.exists && doc.data() != null) {
@@ -64,6 +70,7 @@ class FirebaseService {
 
   /// Signs out the user from Firebase.
   Future<void> signOut() async {
+    if (!isAvailable) return;
     await _auth.signOut();
   }
 }

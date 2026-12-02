@@ -92,6 +92,7 @@ class _IrrigationScreenState extends State<IrrigationScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = AppTheme.colors(context);
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.irrigationTitle)),
@@ -100,7 +101,7 @@ class _IrrigationScreenState extends State<IrrigationScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(l10n.irrigationSubtitle, style: TextStyle(fontSize: 14, color: Colors.grey.shade700)),
+            Text(l10n.irrigationSubtitle, style: TextStyle(fontSize: 14, color: colors.secondaryText)),
             const SizedBox(height: 14),
 
             // Inputs Card
@@ -132,7 +133,7 @@ class _IrrigationScreenState extends State<IrrigationScreen> {
                         Text(l10n.soilMoistureLevel, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                         Text(
                           "${_soilMoisture.toStringAsFixed(1)}%",
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: AppTheme.primaryGreen),
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: colors.primary),
                         ),
                       ],
                     ),
@@ -141,7 +142,7 @@ class _IrrigationScreenState extends State<IrrigationScreen> {
                       min: 0,
                       max: 100,
                       divisions: 100,
-                      activeColor: AppTheme.primaryGreen,
+                      activeColor: colors.primary,
                       onChanged: (val) => setState(() => _soilMoisture = val),
                     ),
                   ],
@@ -154,10 +155,13 @@ class _IrrigationScreenState extends State<IrrigationScreen> {
             ElevatedButton(
               onPressed: _isLoading ? null : _getAdvice,
               child: _isLoading
-                  ? const SizedBox(
+                  ? SizedBox(
                       height: 24,
                       width: 24,
-                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        color: Theme.of(context).colorScheme.onPrimary,
+                        strokeWidth: 2,
+                      ),
                     )
                   : Text(l10n.getAdviceButton),
             ),
@@ -166,8 +170,12 @@ class _IrrigationScreenState extends State<IrrigationScreen> {
               const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: Colors.red.shade50, borderRadius: BorderRadius.circular(10)),
-                child: Text(_errorMessage!, style: TextStyle(color: Colors.red.shade900)),
+                decoration: BoxDecoration(
+                  color: colors.errorBg,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: colors.errorBorder),
+                ),
+                child: Text(_errorMessage!, style: TextStyle(color: colors.errorText)),
               ),
             ],
 
@@ -184,6 +192,8 @@ class _IrrigationScreenState extends State<IrrigationScreen> {
   }
 
   Widget _buildAdvisoryResultCard(Map<String, dynamic> data, AppLocalizations l10n) {
+    final colors = AppTheme.colors(context);
+    final isDark = AppTheme.isDark(context);
     final statusKey = data['status_code'] ?? 'no_irrigation';
     final statusText = data['status'] ?? '';
     final List<dynamic> reasons = data['reasons'] ?? [];
@@ -192,13 +202,13 @@ class _IrrigationScreenState extends State<IrrigationScreen> {
     Color badgeColor;
     IconData badgeIcon;
     if (statusKey == 'irrigate_now') {
-      badgeColor = Colors.orange.shade800;
+      badgeColor = isDark ? colors.accent : Colors.orange.shade800;
       badgeIcon = Icons.warning_rounded;
     } else if (statusKey == 'irrigate_later') {
-      badgeColor = Colors.blue.shade700;
+      badgeColor = isDark ? const Color(0xFF64B5F6) : Colors.blue.shade700;
       badgeIcon = Icons.schedule;
     } else {
-      badgeColor = AppTheme.primaryGreen;
+      badgeColor = colors.primary;
       badgeIcon = Icons.check_circle_outline;
     }
 
@@ -214,7 +224,7 @@ class _IrrigationScreenState extends State<IrrigationScreen> {
               children: [
                 Container(
                   padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(color: badgeColor.withValues(alpha: 0.12), shape: BoxShape.circle),
+                  decoration: BoxDecoration(color: badgeColor.withValues(alpha: 0.14), shape: BoxShape.circle),
                   child: Icon(badgeIcon, color: badgeColor, size: 30),
                 ),
                 const SizedBox(width: 12),
@@ -222,7 +232,7 @@ class _IrrigationScreenState extends State<IrrigationScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(l10n.adviceStatus, style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
+                      Text(l10n.adviceStatus, style: TextStyle(color: colors.secondaryText, fontSize: 13)),
                       Text(
                         statusText,
                         style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: badgeColor),
@@ -233,7 +243,7 @@ class _IrrigationScreenState extends State<IrrigationScreen> {
               ],
             ),
             const Divider(height: 24),
-            Text(l10n.reasons, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+            Text(l10n.reasons, style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: colors.primaryText)),
             const SizedBox(height: 8),
             ...reasons.map((r) => Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4.0),
@@ -242,7 +252,12 @@ class _IrrigationScreenState extends State<IrrigationScreen> {
                     children: [
                       Icon(Icons.arrow_right, color: badgeColor, size: 20),
                       const SizedBox(width: 4),
-                      Expanded(child: Text(r.toString(), style: const TextStyle(fontSize: 14, height: 1.35))),
+                      Expanded(
+                        child: Text(
+                          r.toString(),
+                          style: TextStyle(fontSize: 14, height: 1.35, color: colors.primaryText),
+                        ),
+                      ),
                     ],
                   ),
                 )),

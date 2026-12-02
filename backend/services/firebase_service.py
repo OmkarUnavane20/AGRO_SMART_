@@ -1,13 +1,14 @@
 import json
 import logging
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import firebase_admin
 from firebase_admin import auth, credentials, firestore
 
-from config import Config
+from config import BASE_DIR, Config
 
 logger = logging.getLogger(__name__)
 
@@ -15,8 +16,53 @@ _firebase_app = None
 _firestore_db = None
 _is_mock_mode = False
 
-# In-memory mock store for local testing/fallback when serviceAccountKey is not yet configured
+# In-memory / local dev mock store when serviceAccountKey is not yet configured
 _mock_users_store: Dict[str, Dict[str, Any]] = {}
+_DEV_STORE_PATH = BASE_DIR / ".dev_firestore_users.json"
+
+
+def _is_testing() -> bool:
+    return bool(os.getenv("PYTEST_CURRENT_TEST"))
+
+
+def _load_mock_store() -> None:
+    if _is_testing() or not _DEV_STORE_PATH.is_file():
+        return
+    try:
+        data = json.loads(_DEV_STORE_PATH.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            _mock_users_store.update(data)
+    except Exception as e:
+        logger.warning(f"Could not load dev user store: {e}")
+
+
+def _save_mock_store() -> None:
+    if _is_testing():
+        return
+    try:
+        _DEV_STORE_PATH.write_text(
+            json.dumps(_mock_users_store, indent=2),
+            encoding="utf-8",
+        )
+    except Exception as e:
+        logger.warning(f"Could not persist dev user store: {e}")
+
+
+def _serialize_user_doc(data: Dict[str, Any]) -> Dict[str, Any]:
+    """Convert Firestore Timestamps / Sentinels into JSON-safe ISO strings."""
+    cleaned = dict(data)
+    created_at = cleaned.get("createdAt")
+    if created_at is None:
+        return cleaned
+    if hasattr(created_at, "isoformat"):
+        cleaned["createdAt"] = created_at.isoformat()
+    elif hasattr(created_at, "timestamp"):
+        cleaned["createdAt"] = datetime.fromtimestamp(
+            created_at.timestamp(), tz=timezone.utc
+        ).isoformat()
+    elif not isinstance(created_at, str):
+        cleaned["createdAt"] = datetime.now(timezone.utc).isoformat()
+    return cleaned
 
 
 def init_firebase():
@@ -92,6 +138,7 @@ def init_firebase():
         "for live Firebase authentication."
     )
     _is_mock_mode = True
+    _load_mock_store()
     return None, None
 
 
@@ -117,7 +164,7 @@ def verify_id_token(id_token: str) -> Dict[str, Any]:
     Raises ValueError / auth.InvalidIdTokenError on failure.
     """
     if is_mock_mode():
-        # Development fallback: support test tokens
+        # Development / PyTest fallback: support synthetic test tokens
         if id_token.startswith("mock_token_"):
             uid = id_token.replace("mock_token_", "")
             user = _mock_users_store.get(uid, {"uid": uid, "role": "farmer", "status": "active"})
@@ -127,10 +174,43 @@ def verify_id_token(id_token: str) -> Dict[str, Any]:
                 "admin": user.get("role") == "admin",
                 "role": user.get("role", "farmer"),
             }
-        # If a real JWT was passed during mock mode, attempt basic inspection or require real credentials
-        logger.warning("verify_id_token called in mock mode. Add serviceAccountKey.json for full verification.")
-        # For mock demo testing:
-        return {"uid": "mock_demo_user", "email": "farmer@example.com", "role": "farmer", "admin": False}
+
+        # Verify real Firebase ID token cryptographically via Google public certs
+        # even when serviceAccountKey.json is not yet configured for Firestore Admin.
+        from google.auth.transport import requests as google_requests
+        from google.oauth2 import id_token as google_id_token
+
+        audience = Config.FIREBASE_PROJECT_ID or "agrosmart-1d7b1"
+        claims = google_id_token.verify_firebase_token(
+            id_token,
+            google_requests.Request(),
+            audience=audience,
+        )
+        if not claims:
+            raise ValueError("Invalid Firebase ID token")
+        uid = claims.get("user_id") or claims.get("sub")
+        claims["uid"] = uid
+
+        # In mock mode, link any pre-provisioned mock admin record matching this email
+        if not _mock_users_store:
+            _load_mock_store()
+        token_email = (claims.get("email") or "").strip().lower()
+        if uid and uid not in _mock_users_store and token_email:
+            for existing_uid, existing_doc in list(_mock_users_store.items()):
+                if (existing_doc.get("email") or "").strip().lower() == token_email:
+                    migrated = dict(existing_doc)
+                    migrated["uid"] = uid
+                    _mock_users_store[uid] = migrated
+                    if existing_uid.startswith("admin_"):
+                        _mock_users_store.pop(existing_uid, None)
+                    _save_mock_store()
+                    break
+
+        user_doc = _mock_users_store.get(uid, {})
+        if user_doc.get("role") == "admin":
+            claims["admin"] = True
+            claims["role"] = "admin"
+        return claims
 
     return auth.verify_id_token(id_token)
 
@@ -140,6 +220,8 @@ def get_user_profile(uid: str) -> Optional[Dict[str, Any]]:
     Retrieves a user profile from Cloud Firestore: users/{uid}
     """
     if is_mock_mode():
+        if not _mock_users_store:
+            _load_mock_store()
         return _mock_users_store.get(uid)
 
     db = get_firestore_client()
@@ -149,15 +231,7 @@ def get_user_profile(uid: str) -> Optional[Dict[str, Any]]:
     doc_ref = db.collection("users").document(uid)
     doc = doc_ref.get()
     if doc.exists:
-        data = doc.to_dict() or {}
-        # Convert Firestore timestamps to ISO strings for JSON serialization
-        created_at = data.get("createdAt")
-        if created_at and hasattr(created_at, "isoformat"):
-            data["createdAt"] = created_at.isoformat()
-        elif created_at and hasattr(created_at, "timestamp"):
-            from datetime import datetime, timezone
-            data["createdAt"] = datetime.fromtimestamp(created_at.timestamp(), tz=timezone.utc).isoformat()
-        return data
+        return _serialize_user_doc(doc.to_dict() or {})
     return None
 
 
@@ -175,6 +249,7 @@ def create_farmer_profile(
     CRITICAL: The backend assigns role='farmer' and status='active'.
     User roles supplied by frontend are never trusted.
     """
+    now_iso = datetime.now(timezone.utc).isoformat()
     profile = {
         "uid": uid,
         "name": name.strip(),
@@ -185,19 +260,20 @@ def create_farmer_profile(
         "village": (village or "").strip(),
         "district": (district or "").strip(),
         "state": (state or "Maharashtra").strip(),
-        "createdAt": firestore.SERVER_TIMESTAMP if not is_mock_mode() else "2026-11-30T19:00:00Z",
+        "createdAt": firestore.SERVER_TIMESTAMP if not is_mock_mode() else now_iso,
     }
 
     if is_mock_mode():
         _mock_users_store[uid] = dict(profile)
+        _save_mock_store()
         return _mock_users_store[uid]
 
     db = get_firestore_client()
     if db is not None:
         db.collection("users").document(uid).set(profile)
         # Fetch fresh doc
-        return get_user_profile(uid) or profile
-    return profile
+        return get_user_profile(uid) or _serialize_user_doc(profile)
+    return _serialize_user_doc(profile)
 
 
 def create_admin_user(
@@ -219,9 +295,10 @@ def create_admin_user(
             "name": name,
             "role": "admin",
             "status": "active",
-            "createdAt": "2026-11-30T19:00:00Z",
+            "createdAt": datetime.now(timezone.utc).isoformat(),
         }
         _mock_users_store[uid] = profile
+        _save_mock_store()
         return True, uid, profile
 
     try:
@@ -257,7 +334,7 @@ def create_admin_user(
         if db is not None:
             db.collection("users").document(uid).set(profile, merge=True)
 
-        return True, uid, profile
+        return True, uid, _serialize_user_doc(profile)
     except Exception as e:
         logger.exception("Failed to create admin user")
         return False, str(e), None
@@ -271,8 +348,13 @@ def update_farmer_status(uid: str, new_status: str) -> Tuple[bool, Optional[str]
         return False, "Invalid status. Must be 'active' or 'disabled'."
 
     if is_mock_mode():
+        if not _mock_users_store:
+            _load_mock_store()
         if uid in _mock_users_store:
+            if _mock_users_store[uid].get("role") == "admin":
+                return False, "Cannot modify administrator account status."
             _mock_users_store[uid]["status"] = new_status
+            _save_mock_store()
             return True, None
         return False, "User not found in mock store."
 
@@ -309,6 +391,8 @@ def list_all_farmers(limit: int = 100) -> List[Dict[str, Any]]:
     Admin-only: Lists registered farmers from Cloud Firestore.
     """
     if is_mock_mode():
+        if not _mock_users_store:
+            _load_mock_store()
         return [u for u in _mock_users_store.values() if u.get("role") == "farmer"]
 
     farmers = []
@@ -319,12 +403,7 @@ def list_all_farmers(limit: int = 100) -> List[Dict[str, Any]]:
         users_ref = db.collection("users").where("role", "==", "farmer").limit(limit)
         docs = users_ref.stream()
         for doc in docs:
-            data = doc.to_dict() or {}
-            # Format timestamp
-            created_at = data.get("createdAt")
-            if created_at and hasattr(created_at, "isoformat"):
-                data["createdAt"] = created_at.isoformat()
-            farmers.append(data)
+            farmers.append(_serialize_user_doc(doc.to_dict() or {}))
     except Exception as e:
         logger.exception("Failed to list farmers from Firestore")
     return farmers
@@ -335,6 +414,8 @@ def get_admin_metrics() -> Dict[str, int]:
     Admin-only: Computes aggregate farmer metrics for the dashboard.
     """
     if is_mock_mode():
+        if not _mock_users_store:
+            _load_mock_store()
         farmers = [u for u in _mock_users_store.values() if u.get("role") == "farmer"]
         active = sum(1 for f in farmers if f.get("status") == "active")
         disabled = sum(1 for f in farmers if f.get("status") == "disabled")
